@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use App\Http\Controllers\RfqController;
 use App\Http\Controllers\BidController;
+use App\Http\Controllers\PurchaseOrderController;
 
 Route::get('/', function () {
     return Inertia::render('Welcome', [
@@ -37,6 +38,16 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Supplier routes
     Route::middleware(['role:supplier'])->group(function () {
         Route::post('/rfqs/{rfq}/bids', [BidController::class, 'store'])->name('bids.store');
+    });
+
+    // Buyer awards bid -> generates PO
+    Route::middleware(['role:buyer'])->group(function () {
+        Route::post('/bids/{bid}/award', [PurchaseOrderController::class, 'store'])->name('bids.award');
+    });
+
+    // Finance Admin triggers M-Pesa payment
+    Route::middleware(['role:finance_admin'])->group(function () {
+        Route::post('/purchase-orders/{purchaseOrder}/pay', [PaymentController::class, 'initiate'])->name('payments.initiate');
     });
 });
 
