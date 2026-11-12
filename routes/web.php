@@ -7,6 +7,7 @@ use Inertia\Inertia;
 use App\Http\Controllers\RfqController;
 use App\Http\Controllers\BidController;
 use App\Http\Controllers\PurchaseOrderController;
+use App\Http\Controllers\PaymentController;
 
 Route::get('/', function () {
     return Inertia::render('Welcome', [
