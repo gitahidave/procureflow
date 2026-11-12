@@ -60,11 +60,11 @@ const fulfillmentRate = computed(() => {
                 <!-- KPI Summary Cards -->
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                     <div class="rounded-lg bg-white p-5 shadow-sm border border-gray-200">
-                        <p class="text-xs font-semibold uppercase text-gray-400">Total M-Pesa Spend</p>
+                        <p class="text-xs font-semibold uppercase text-gray-400">Total Money Paid</p>
                         <p class="mt-2 text-2xl font-bold text-gray-900">
                             KES {{ Number(stats.total_spend).toLocaleString() }}
                         </p>
-                        <p class="mt-1 text-xs text-emerald-600 font-medium">Completed Daraja settlements</p>
+                        <p class="mt-1 text-xs text-emerald-600 font-medium">Settled Payments</p>
                     </div>
 
                     <div class="rounded-lg bg-white p-5 shadow-sm border border-gray-200">
