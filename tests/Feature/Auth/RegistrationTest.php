@@ -20,6 +20,9 @@ class RegistrationTest extends TestCase
     {
         $response = $this->post('/register', [
             'name' => 'Test User',
+            'role' => 'supplier',
+            'company_name' => 'Test Company',
+            'phone_number' => '254712345678',
             'email' => 'test@example.com',
             'password' => 'password',
             'password_confirmation' => 'password',
@@ -27,5 +30,29 @@ class RegistrationTest extends TestCase
 
         $this->assertAuthenticated();
         $response->assertRedirect(route('dashboard', absolute: false));
+        $this->assertDatabaseHas('users', [
+            'name' => 'Test User',
+            'role' => 'supplier',
+            'company_name' => 'Test Company',
+            'phone_number' => '254712345678',
+            'email' => 'test@example.com',
+        ]);
+    }
+
+    public function test_finance_admin_role_cannot_be_selected_during_registration(): void
+    {
+        $response = $this->from('/register')->post('/register', [
+            'name' => 'Test User',
+            'role' => 'finance_admin',
+            'company_name' => 'Test Company',
+            'phone_number' => '254712345678',
+            'email' => 'test@example.com',
+            'password' => 'password',
+            'password_confirmation' => 'password',
+        ]);
+
+        $response->assertRedirect('/register');
+        $response->assertSessionHasErrors('role');
+        $this->assertGuest();
     }
 }
