@@ -22,7 +22,7 @@ const submit = () => {
 
 <template>
     <GuestLayout>
-        <Head title="Register" />
+        <Head title="ProcureFlow Register" />
 
         <form @submit.prevent="submit">
             <div>

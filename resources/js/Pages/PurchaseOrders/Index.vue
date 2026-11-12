@@ -23,7 +23,7 @@ const triggerMpesaPayment = (orderId) => {
 </script>
 
 <template>
-    <Head title="Purchase Orders & Payments" />
+    <Head title="ProcureFlow Purchase Orders & Payments" />
 
     <AuthenticatedLayout>
         <template #header>

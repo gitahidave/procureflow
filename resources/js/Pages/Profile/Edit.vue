@@ -16,7 +16,7 @@ defineProps({
 </script>
 
 <template>
-    <Head title="Profile" />
+    <Head title="ProcureFlow Profile" />
 
     <AuthenticatedLayout>
         <template #header>

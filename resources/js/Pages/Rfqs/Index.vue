@@ -69,7 +69,7 @@ const submitBid = () => {
 </script>
 
 <template>
-    <Head title="Procurement RFQs" />
+    <Head title="ProcureFlow RFQs" />
 
     <AuthenticatedLayout>
         <template #header>

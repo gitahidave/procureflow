@@ -24,7 +24,7 @@ const fulfillmentRate = computed(() => {
 </script>
 
 <template>
-    <Head title="Procurement Dashboard" />
+    <Head title="ProcureFlow Dashboard" />
 
     <AuthenticatedLayout>
         <template #header>
