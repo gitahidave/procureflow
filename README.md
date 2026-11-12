@@ -1,59 +1,130 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# ProcureFlow: B2B Smart Procurement & Supplier Management System
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+ProcureFlow is a full-stack, enterprise-grade B2B procurement and supplier management SaaS platform. It streamlines corporate purchasing by digitizing the end-to-end procurement lifecycle—from itemized Request for Quotation (RFQ) creation and competitive vendor bidding to Purchase Order (PO) conversion and secure mobile money disbursements via the Safaricom M-Pesa Daraja API.
 
-## About Laravel
+---
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## 🚀 Key Features
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+* **SaaS Bootstrap Onboarding:** Automated tenant organization provisioning where the first registered user under a company domain automatically becomes the System `admin`.
+* **Role-Based Access Control (RBAC):** Strict security boundaries and dedicated portals for four distinct user roles:
+  * **System Admin (IT):** Manages staff provisioning, user roles, password resets, and platform audit logs.
+  * **Procurement Officer (Buyer):** Creates itemized RFQs, establishes budget ceilings, and evaluates vendor quotes.
+  * **Supplier (Vendor):** Browses open requisitions, submits itemized pricing quotes, and tracks active POs.
+  * **Finance Admin:** Audits approved orders and authorizes mobile money disbursements.
+* **Itemized Requisition & Bidding Engine:** Single-page asynchronous Vue.js components allowing dynamic line-item management and real-time bid evaluation.
+* **M-Pesa Daraja API Integration:** Secure STK Push payment authorization for vendor settlements paired with asynchronous webhook callbacks.
+* **Asynchronous Email Queues:** Non-blocking background mail dispatchers for registration, RFQ bid awards, and PO receipts.
+* **In-App Analytics & Help Center:** Real-time KPI summary cards, monthly expenditure bar charts, top vendor leaderboards, and an interactive role-based user guide.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+---
 
-## Learning Laravel
+## 🛠️ Technology Stack
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+* **Backend:** Laravel 11/12 (PHP)
+* **Frontend:** Vue.js 3, Inertia.js, Tailwind CSS, Vite
+* **Database & ORM:** MySQL, Eloquent ORM
+* **Authentication:** Laravel Breeze & Sanctum SPA stateful session cookies
+* **Payment Gateway:** Safaricom M-Pesa Daraja API (Sandbox / Live)
+* **Queue & Mail Service:** Laravel Queue Workers, Mailtrap / SMTP
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+---
 
-## Laravel Sponsors
+## 📁 Core Database Schema (6 Core Tables)
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+1. **`users`**: Manages credentials, company profiles, M-Pesa phone numbers, and RBAC roles (`admin`, `buyer`, `supplier`, `finance_admin`).
+2. **`rfqs`**: Stores corporate purchasing requisitions, budgets, and deadlines.
+3. **`items`**: 1-to-many relationship with RFQs, capturing individual line-item descriptions, quantities, and target unit prices.
+4. **`bids`**: Tracks supplier proposals, quoted amounts, delivery timelines, and proposal notes.
+5. **`purchase_orders`**: Formally binds awarded bids to buyer and supplier accounts.
+6. **`payments`**: Records financial transactions, M-Pesa receipt references, and STK push callback statuses.
 
-### Premium Partners
+---
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+## ⚙️ Installation & Local Setup
 
-## Contributing
+### **Prerequisites**
+* PHP 8.2+ & Composer
+* Node.js & NPM
+* MySQL Server
+* Git & Ngrok (for M-Pesa webhook callback tunneling)
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+### **1. Clone the Repository**
+```bash
+git clone https://github.com/gitahidave/procureflow.git
+cd procureflow
+```
 
-## Code of Conduct
+### **2. Install Dependencies**
+```bash
+composer install
+npm install
+```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+### **3. Environment Configuration**
+Copy the example environment file and configure your local database and API credentials:
+```bash
+cp .env.example .env
+php artisan key:generate
+```
 
-## Security Vulnerabilities
+Update your `.env` file with MySQL and M-Pesa Sandbox credentials:
+```env
+DB_DATABASE=procureflow
+DB_USERNAME=root
+DB_PASSWORD=your_mysql_password
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+MPESA_ENV=sandbox
+MPESA_CONSUMER_KEY=your_daraja_consumer_key
+MPESA_CONSUMER_SECRET=your_daraja_consumer_secret
+MPESA_SHORTCODE=174379
+MPESA_PASSKEY=your_lipa_na_mpesa_passkey
+MPESA_CALLBACK_URL=https://your-ngrok-subdomain.ngrok-free.app/api/mpesa/callback
+```
 
-## License
+### **4. Run Migrations & Seeders**
+```bash
+php artisan migrate --seed
+```
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+### **5. Start Development Servers**
+Run the following commands concurrently in separate terminal windows:
+
+* **Laravel Built-in Server:**
+  ```bash
+  php artisan serve
+  ```
+* **Vite Asset Bundler:**
+  ```bash
+  npm run dev
+  ```
+* **Background Queue Worker (for emails & jobs):**
+  ```bash
+  php artisan queue:work
+  ```
+
+---
+
+## 🧪 Testing the Workflows
+
+1. **SaaS Admin Onboarding:** Navigate to `/register` and create an account. As the first user for your company, you will automatically be assigned the `admin` role and gain access to the **Admin Panel** to provision staff.
+2. **Procurement Lifecycle:** 
+   * Log in as a **Buyer** to publish an itemized RFQ.
+   * Log in as a **Supplier** to submit a competitive quote.
+   * Switch back to the **Buyer** account to award the bid and generate a Purchase Order (triggers a queued email notification).
+3. **M-Pesa Settlement:** Log in as a **Finance Admin**, view the **Purchase Orders** tab, and click **"Pay via M-Pesa"** to trigger the Daraja STK Push integration.
+
+---
+
+## 🛡️ Security & Compliance
+
+* Password hashing via Bcrypt.
+* CSRF protection and stateful session authentication via Laravel Sanctum.
+* Strict Role-Based Access Control (RBAC) middleware protecting all operational endpoints.
+* Sanitized SQL queries handled natively through Eloquent ORM protecting against SQL injection.
+
+---
+
+## 📄 License
+
+This project is developed as part of the Diploma in Fullstack Software Development at the Institute of Software Technologies.
