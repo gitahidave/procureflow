@@ -4,6 +4,8 @@ use App\Http\Controllers\ProfileController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
+use App\Http\Controllers\RfqController;
+use App\Http\Controllers\BidController;
 
 Route::get('/', function () {
     return Inertia::render('Welcome', [
@@ -22,6 +24,20 @@ Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+});
+
+Route::middleware(['auth', 'verified'])->group(function () {
+    Route::get('/rfqs', [RfqController::class, 'index'])->name('rfqs.index');
+
+    // Buyer routes
+    Route::middleware(['role:buyer'])->group(function () {
+        Route::post('/rfqs', [RfqController::class, 'store'])->name('rfqs.store');
+    });
+
+    // Supplier routes
+    Route::middleware(['role:supplier'])->group(function () {
+        Route::post('/rfqs/{rfq}/bids', [BidController::class, 'store'])->name('bids.store');
+    });
 });
 
 require __DIR__.'/auth.php';
