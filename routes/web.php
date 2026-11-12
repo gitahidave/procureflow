@@ -8,6 +8,7 @@ use App\Http\Controllers\RfqController;
 use App\Http\Controllers\BidController;
 use App\Http\Controllers\PurchaseOrderController;
 use App\Http\Controllers\PaymentController;
+use App\Http\Controllers\DashboardController;
 
 Route::get('/', function () {
     return Inertia::render('Welcome', [
@@ -52,6 +53,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     });
 
     Route::get('/purchase-orders', [PurchaseOrderController::class, 'index'])->name('purchase-orders.index');
+
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+
 });
 
 require __DIR__.'/auth.php';
