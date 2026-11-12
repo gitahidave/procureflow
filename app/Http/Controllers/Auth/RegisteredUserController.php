@@ -34,17 +34,23 @@ class RegisteredUserController extends Controller
         $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|string|lowercase|email|max:255|unique:'.User::class,
-            'role' => 'required|in:buyer,supplier',
+            'role' => 'sometimes|in:buyer,supplier,finance_admin,admin',
             'company_name' => 'required|string|max:255',
             'phone_number' => 'required|string|max:255',
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
         ]);
 
+        // SaaS Bootstrap Pattern:
+        // If this is the very first user registering under this company name, they automatically become the 'admin'.
+        $isFirstUserInCompany = !User::where('company_name', $request->company_name)->exists();
+
+        $assignedRole = $isFirstUserInCompany ? 'admin' : ($request->role ?? 'buyer');
+
         $user = User::create([
             'name' => $request->name,
             'email' => $request->email,
             'password' => Hash::make($request->password),
-            'role' => $request->role,
+            'role' => $assignedRole,
             'company_name' => $request->company_name,
             'phone_number' => $request->phone_number,
         ]);

@@ -5,7 +5,7 @@ import Dropdown from '@/Components/Dropdown.vue';
 import DropdownLink from '@/Components/DropdownLink.vue';
 import NavLink from '@/Components/NavLink.vue';
 import ResponsiveNavLink from '@/Components/ResponsiveNavLink.vue';
-import { Link } from '@inertiajs/vue3';
+import { Link, usePage } from '@inertiajs/vue3';
 
 const showingNavigationDropdown = ref(false);
 </script>
@@ -36,6 +36,16 @@ const showingNavigationDropdown = ref(false);
                                 <NavLink :href="route('purchase-orders.index')"
                                     :active="route().current('purchase-orders.index*')">
                                     Purchase Orders
+                                </NavLink>
+                                <NavLink :href="route('help')" :active="route().current('help')">
+                                    Help & Guide
+                                </NavLink>
+                                <NavLink
+                                    v-if="$page.props.auth.user.role === 'admin'"
+                                    :href="route('admin.index')"
+                                    :active="route().current('admin.index*')"
+                                >
+                                    Admin Panel
                                 </NavLink>
                             </div>
                         </div>
@@ -113,6 +123,16 @@ const showingNavigationDropdown = ref(false);
                         <ResponsiveNavLink :href="route('purchase-orders.index')"
                             :active="route().current('purchase-orders.index*')">
                             Purchase Orders
+                        </ResponsiveNavLink>
+                        <ResponsiveNavLink :href="route('help')" :active="route().current('help')">
+                            Help & Guide
+                        </ResponsiveNavLink>
+                        <ResponsiveNavLink
+                            v-if="$page.props.auth.user.role === 'admin'"
+                            :href="route('admin.index')"
+                            :active="route().current('admin.index*')"
+                        >
+                            Admin Panel
                         </ResponsiveNavLink>
                     </div>
 

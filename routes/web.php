@@ -1,61 +1,70 @@
 <?php
 
+use App\Http\Controllers\AdminController;
+use App\Http\Controllers\BidController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\PurchaseOrderController;
+use App\Http\Controllers\RfqController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
-use App\Http\Controllers\RfqController;
-use App\Http\Controllers\BidController;
-use App\Http\Controllers\PurchaseOrderController;
-use App\Http\Controllers\PaymentController;
-use App\Http\Controllers\DashboardController;
 
+// Public Landing Page
 Route::get('/', function () {
     return Inertia::render('Welcome', [
-        'canLogin' => Route::has('login'),
-        'canRegister' => Route::has('register'),
+        'canLogin'       => Route::has('login'),
+        'canRegister'    => Route::has('register'),
         'laravelVersion' => Application::VERSION,
-        'phpVersion' => PHP_VERSION,
+        'phpVersion'     => PHP_VERSION,
     ]);
 });
 
-Route::get('/dashboard', function () {
-    return Inertia::render('Dashboard');
-})->middleware(['auth', 'verified'])->name('dashboard');
-
+// Profile Management (Authenticated Users)
 Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 });
 
+// Core Procurement Platform (Authenticated & Verified Users)
 Route::middleware(['auth', 'verified'])->group(function () {
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/rfqs', [RfqController::class, 'index'])->name('rfqs.index');
+    Route::get('/purchase-orders', [PurchaseOrderController::class, 'index'])->name('purchase-orders.index');
+    Route::get('/help', fn () => Inertia::render('Help'))->name('help');
 
-    // Buyer routes
-    Route::middleware(['role:buyer'])->group(function () {
+    // Buyer (Procurement Officer) Routes
+    Route::middleware('role:buyer')->group(function () {
         Route::post('/rfqs', [RfqController::class, 'store'])->name('rfqs.store');
-    });
-
-    // Supplier routes
-    Route::middleware(['role:supplier'])->group(function () {
-        Route::post('/rfqs/{rfq}/bids', [BidController::class, 'store'])->name('bids.store');
-    });
-
-    // Buyer awards bid -> generates PO
-    Route::middleware(['role:buyer'])->group(function () {
         Route::post('/bids/{bid}/award', [PurchaseOrderController::class, 'store'])->name('bids.award');
     });
 
-    // Finance Admin triggers M-Pesa payment
-    Route::middleware(['role:finance_admin'])->group(function () {
+    // Supplier (Vendor) Routes
+    Route::middleware('role:supplier')->group(function () {
+        Route::post('/rfqs/{rfq}/bids', [BidController::class, 'store'])->name('bids.store');
+    });
+
+    // Finance Admin Routes
+    Route::middleware('role:finance_admin')->group(function () {
         Route::post('/purchase-orders/{purchaseOrder}/pay', [PaymentController::class, 'initiate'])->name('payments.initiate');
     });
 
-    Route::get('/purchase-orders', [PurchaseOrderController::class, 'index'])->name('purchase-orders.index');
+    // IT / System Admin Routes
+    Route::middleware('role:admin')->prefix('admin')->name('admin.')->group(function () {
+        Route::get('/', [AdminController::class, 'index'])->name('index');
+        Route::post('/users', [AdminController::class, 'storeUser'])->name('users.store');
+        Route::patch('/users/{user}/role', [AdminController::class, 'updateUserRole'])->name('users.role');
+        Route::patch('/users/{user}/password', [AdminController::class, 'resetUserPassword'])->name('users.password');
+        Route::delete('/users/{user}', [AdminController::class, 'destroyUser'])->name('users.destroy');
+        Route::patch('/rfqs/{rfq}/close', [AdminController::class, 'closeRfq'])->name('rfqs.close');
+    });
 
-    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
-
+    //Help & Guide
+    Route::get('/help', function () {
+        return Inertia::render('Help');
+    })->name('help');
 });
 
 require __DIR__.'/auth.php';

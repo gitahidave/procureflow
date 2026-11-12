@@ -17,7 +17,7 @@ return new class extends Migration
             $table->string('email')->unique();
             $table->timestamp('email_verified_at')->nullable();
             $table->string('password');
-            $table->enum('role', ['buyer', 'supplier', 'finance_admin'])->default('buyer');
+            $table->enum('role', ['admin', 'buyer', 'supplier', 'finance_admin'])->default('buyer');
             $table->string('company_name');
             $table->string('phone_number');
             $table->rememberToken();
