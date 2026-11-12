@@ -10,6 +10,18 @@ use Illuminate\Support\Facades\DB;
 
 class PurchaseOrderController extends Controller
 {
+    public function index()
+    {
+        $orders = PurchaseOrder::with(['rfq', 'buyer', 'supplier', 'payments'])
+            ->latest()
+            ->get();
+
+        return \Inertia\Inertia::render('PurchaseOrders/Index', [
+            'purchaseOrders' => $orders,
+        ]);
+    }
+
+
     // Award a bid and generate a Purchase Order (Buyer only)
     public function store(Request $request, Bid $bid)
     {

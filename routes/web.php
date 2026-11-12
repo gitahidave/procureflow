@@ -50,6 +50,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::middleware(['role:finance_admin'])->group(function () {
         Route::post('/purchase-orders/{purchaseOrder}/pay', [PaymentController::class, 'initiate'])->name('payments.initiate');
     });
+
+    Route::get('/purchase-orders', [PurchaseOrderController::class, 'index'])->name('purchase-orders.index');
 });
 
 require __DIR__.'/auth.php';
