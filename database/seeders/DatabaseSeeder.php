@@ -3,23 +3,41 @@
 namespace Database\Seeders;
 
 use App\Models\User;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Hash;
 
 class DatabaseSeeder extends Seeder
 {
-    use WithoutModelEvents;
-
-    /**
-     * Seed the application's database.
-     */
     public function run(): void
     {
-        // User::factory(10)->create();
+        // 1. Procurement Officer / Buyer
+        User::create([
+            'name' => 'David Buyer',
+            'email' => 'buyer@procureflow.test',
+            'password' => Hash::make('password'),
+            'role' => 'buyer',
+            'company_name' => 'Global Logistics Ltd',
+            'phone_number' => '254712345678',
+        ]);
 
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
+        // 2. Supplier / Vendor
+        User::create([
+            'name' => 'Acme Supplies',
+            'email' => 'supplier@procureflow.test',
+            'password' => Hash::make('password'),
+            'role' => 'supplier',
+            'company_name' => 'Acme Enterprises',
+            'phone_number' => '254722334455',
+        ]);
+
+        // 3. Finance Admin
+        User::create([
+            'name' => 'Finance Controller',
+            'email' => 'finance@procureflow.test',
+            'password' => Hash::make('password'),
+            'role' => 'finance_admin',
+            'company_name' => 'ProcureFlow Corp Finance',
+            'phone_number' => '254733445566',
         ]);
     }
 }
