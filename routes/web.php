@@ -39,7 +39,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/rfqs', [RfqController::class, 'index'])->name('rfqs.index');
     Route::get('/purchase-orders', [PurchaseOrderController::class, 'index'])->name('purchase-orders.index');
-    Route::get('/help', fn () => Inertia::render('Help'))->name('help');
+    Route::get('/help', function () {
+        return Inertia::render('Help');
+    })->name('help');
 
     // Buyer (Procurement Officer) Routes
     Route::middleware('role:buyer')->group(function () {
@@ -66,6 +68,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::delete('/users/{user}', [AdminController::class, 'destroyUser'])->name('users.destroy');
         Route::patch('/rfqs/{rfq}/close', [AdminController::class, 'closeRfq'])->name('rfqs.close');
     });
+
+    //Help & Guide
+
 
     // Delivery Proof
     Route::post('/purchase-orders/{purchaseOrder}/proofs', [PurchaseOrderController::class, 'uploadProof'])->name('purchase-orders.proofs');
