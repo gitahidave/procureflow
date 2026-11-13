@@ -5,16 +5,51 @@ import InputLabel from '@/Components/InputLabel.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import TextInput from '@/Components/TextInput.vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
+import { ref } from 'vue';
+import axios from 'axios';
 
 const form = useForm({
-    name: '',
-    role: 'buyer',
+    kra_pin: '',
     company_name: '',
-    phone_number: '',
+    address: '',
+    county: '',
+    name: '',
     email: '',
+    phone_number: '',
     password: '',
     password_confirmation: '',
 });
+
+const companyExists = ref(false);
+const lookupMessage = ref('');
+const checkingPin = ref(false);
+
+const verifyCompanyPin = async () => {
+    if (!form.kra_pin || form.kra_pin.length < 11) return;
+
+    checkingPin.value = true;
+    lookupMessage.value = '';
+
+    try {
+        const { data } = await axios.post(route('register.check-pin'), {
+            kra_pin: form.kra_pin,
+        });
+
+        companyExists.value = data.exists;
+        lookupMessage.value = data.message;
+
+        if (data.exists && data.company) {
+            form.company_name = data.company.name;
+            form.address = data.company.address || '';
+            form.county = data.company.county || '';
+        }
+    } catch (error) {
+        companyExists.value = false;
+        lookupMessage.value = error.response?.data?.message || 'Invalid KRA PIN format (e.g., P051234567X).';
+    } finally {
+        checkingPin.value = false;
+    }
+};
 
 const submit = () => {
     form.post(route('register'), {
@@ -25,136 +60,118 @@ const submit = () => {
 
 <template>
     <GuestLayout>
-        <Head title="ProcureFlow Register" />
+        <Head title="Organization Onboarding" />
 
-        <form @submit.prevent="submit">
+        <form @submit.prevent="submit" class="space-y-4">
+            <!-- KRA PIN Lookup Field -->
             <div>
-                <InputLabel for="name" value="Name" />
-
-                <TextInput
-                    id="name"
-                    type="text"
-                    class="mt-1 block w-full"
-                    v-model="form.name"
-                    required
-                    autofocus
-                    autocomplete="name"
-                />
-
-                <InputError class="mt-2" :message="form.errors.name" />
-            </div>
-
-            <div class="mt-4">
-                <InputLabel for="role" value="Role" />
-
-                <select
-                    id="role"
-                    v-model="form.role"
-                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
-                    required
+                <InputLabel for="kra_pin" value="Company KRA PIN" />
+                <div class="relative mt-1">
+                    <TextInput
+                        id="kra_pin"
+                        type="text"
+                        class="block w-full uppercase font-mono"
+                        v-model="form.kra_pin"
+                        @blur="verifyCompanyPin"
+                        placeholder="P051234567X"
+                        maxlength="11"
+                        required
+                        autofocus
+                    />
+                    <span v-if="checkingPin" class="absolute right-3 top-2.5 text-xs text-gray-400">
+                        Checking...
+                    </span>
+                </div>
+                <p
+                    v-if="lookupMessage"
+                    :class="companyExists ? 'text-amber-600' : 'text-emerald-600'"
+                    class="mt-1 text-xs font-medium"
                 >
-                    <option value="buyer">Buyer</option>
-                    <option value="supplier">Supplier</option>
-                </select>
-
-                <InputError class="mt-2" :message="form.errors.role" />
+                    {{ lookupMessage }}
+                </p>
+                <InputError class="mt-1" :message="form.errors.kra_pin" />
             </div>
 
-            <div class="mt-4">
-                <InputLabel for="company_name" value="Company Name" />
-
+            <!-- Auto-Filled Corporate Details -->
+            <div>
+                <InputLabel for="company_name" value="Registered Company Name" />
                 <TextInput
                     id="company_name"
                     type="text"
-                    class="mt-1 block w-full"
+                    class="mt-1 block w-full disabled:bg-gray-100"
                     v-model="form.company_name"
+                    :disabled="companyExists"
                     required
-                    autocomplete="organization"
                 />
-
-                <InputError class="mt-2" :message="form.errors.company_name" />
+                <InputError class="mt-1" :message="form.errors.company_name" />
             </div>
 
-            <div class="mt-4">
-                <InputLabel for="phone_number" value="Phone Number" />
-
-                <TextInput
-                    id="phone_number"
-                    type="tel"
-                    class="mt-1 block w-full"
-                    v-model="form.phone_number"
-                    required
-                    autocomplete="tel"
-                />
-
-                <InputError class="mt-2" :message="form.errors.phone_number" />
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <InputLabel for="county" value="County" />
+                    <TextInput
+                        id="county"
+                        type="text"
+                        class="mt-1 block w-full disabled:bg-gray-100"
+                        v-model="form.county"
+                        :disabled="companyExists"
+                        placeholder="Nairobi"
+                    />
+                </div>
+                <div>
+                    <InputLabel for="address" value="Physical Address" />
+                    <TextInput
+                        id="address"
+                        type="text"
+                        class="mt-1 block w-full disabled:bg-gray-100"
+                        v-model="form.address"
+                        :disabled="companyExists"
+                        placeholder="Westlands"
+                    />
+                </div>
             </div>
 
-            <div class="mt-4">
-                <InputLabel for="email" value="Email" />
+            <hr class="border-gray-200" />
 
-                <TextInput
-                    id="email"
-                    type="email"
-                    class="mt-1 block w-full"
-                    v-model="form.email"
-                    required
-                    autocomplete="username"
-                />
-
-                <InputError class="mt-2" :message="form.errors.email" />
+            <!-- Personal / Staff Details -->
+            <div>
+                <InputLabel for="name" value="Your Full Name" />
+                <TextInput id="name" type="text" class="mt-1 block w-full" v-model="form.name" required />
+                <InputError class="mt-1" :message="form.errors.name" />
             </div>
 
-            <div class="mt-4">
-                <InputLabel for="password" value="Password" />
-
-                <TextInput
-                    id="password"
-                    type="password"
-                    class="mt-1 block w-full"
-                    v-model="form.password"
-                    required
-                    autocomplete="new-password"
-                />
-
-                <InputError class="mt-2" :message="form.errors.password" />
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <InputLabel for="email" value="Work Email" />
+                    <TextInput id="email" type="email" class="mt-1 block w-full" v-model="form.email" required />
+                    <InputError class="mt-1" :message="form.errors.email" />
+                </div>
+                <div>
+                    <InputLabel for="phone_number" value="M-Pesa Phone" />
+                    <TextInput id="phone_number" type="text" class="mt-1 block w-full" v-model="form.phone_number" placeholder="254712345678" required />
+                    <InputError class="mt-1" :message="form.errors.phone_number" />
+                </div>
             </div>
 
-            <div class="mt-4">
-                <InputLabel
-                    for="password_confirmation"
-                    value="Confirm Password"
-                />
-
-                <TextInput
-                    id="password_confirmation"
-                    type="password"
-                    class="mt-1 block w-full"
-                    v-model="form.password_confirmation"
-                    required
-                    autocomplete="new-password"
-                />
-
-                <InputError
-                    class="mt-2"
-                    :message="form.errors.password_confirmation"
-                />
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <InputLabel for="password" value="Password" />
+                    <TextInput id="password" type="password" class="mt-1 block w-full" v-model="form.password" required />
+                </div>
+                <div>
+                    <InputLabel for="password_confirmation" value="Confirm Password" />
+                    <TextInput id="password_confirmation" type="password" class="mt-1 block w-full" v-model="form.password_confirmation" required />
+                </div>
             </div>
+            <InputError class="mt-1" :message="form.errors.password" />
 
-            <div class="mt-4 flex items-center justify-end">
-                <Link
-                    :href="route('login')"
-                    class="rounded-md text-sm text-gray-600 underline hover:text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
-                >
+            <div class="flex items-center justify-between pt-3">
+                <Link :href="route('login')" class="text-xs text-gray-600 underline hover:text-gray-900">
                     Already registered?
                 </Link>
 
-                <PrimaryButton
-                    class="ms-4"
-                    :class="{ 'opacity-25': form.processing }"
-                    :disabled="form.processing"
-                >
-                    Register
+                <PrimaryButton :class="{ 'opacity-25': form.processing }" :disabled="form.processing">
+                    {{ companyExists ? `Request to Join ${form.company_name}` : 'Create Tenant & Admin Account' }}
                 </PrimaryButton>
             </div>
         </form>

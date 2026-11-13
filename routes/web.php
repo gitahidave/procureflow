@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AdminController;
+use App\Http\Controllers\Auth\CompanyLookupController;
 use App\Http\Controllers\BidController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\PaymentController;
@@ -20,6 +21,11 @@ Route::get('/', function () {
         'phpVersion'     => PHP_VERSION,
     ]);
 });
+
+// Public Guest Route for KRA PIN Tenant Lookup & Auto-Fill
+Route::post('/register/check-pin', [CompanyLookupController::class, 'checkPin'])
+    ->middleware('guest')
+    ->name('register.check-pin');
 
 // Profile Management (Authenticated Users)
 Route::middleware('auth')->group(function () {
@@ -61,12 +67,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::patch('/rfqs/{rfq}/close', [AdminController::class, 'closeRfq'])->name('rfqs.close');
     });
 
-    //Help & Guide
-    Route::get('/help', function () {
-        return Inertia::render('Help');
-    })->name('help');
-
-    //Delivery Proof
+    // Delivery Proof
     Route::post('/purchase-orders/{purchaseOrder}/proofs', [PurchaseOrderController::class, 'uploadProof'])->name('purchase-orders.proofs');
 });
 
