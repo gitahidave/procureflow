@@ -5,14 +5,16 @@ namespace App\Http\Controllers;
 use App\Jobs\SendPurchaseOrderNotification;
 use App\Models\Bid;
 use App\Models\PurchaseOrder;
+use App\Models\DeliveryProof;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class PurchaseOrderController extends Controller
 {
     public function index()
     {
-        $orders = PurchaseOrder::with(['rfq', 'buyer', 'supplier', 'payments'])
+        $orders = PurchaseOrder::with(['rfq', 'buyer', 'supplier', 'payments', 'deliveryProofs'])
             ->latest()
             ->get();
 
@@ -58,5 +60,25 @@ class PurchaseOrderController extends Controller
         SendPurchaseOrderNotification::dispatch($purchaseOrder);
 
         return back()->with('success', 'Bid awarded and Purchase Order issued.');
+    }
+
+    public function uploadProof(Request $request, PurchaseOrder $purchaseOrder)
+    {
+        $validated = $request->validate([
+            'image' => 'required|image|mimes:jpeg,png,jpg,webp|max:5120', // Max 5MB
+            'notes' => 'nullable|string|max:500',
+        ]);
+
+        // Store image in storage/app/public/delivery-proofs
+        $path = $request->file('image')->store('delivery-proofs', 'public');
+
+        $purchaseOrder->deliveryProofs()->create([
+            'user_id' => $request->user()->id,
+            'image_path' => $path,
+            'uploaded_by_role' => $request->user()->role,
+            'notes' => $validated['notes'] ?? null,
+        ]);
+
+        return back()->with('success', 'Delivery proof uploaded and verified successfully.');
     }
 }

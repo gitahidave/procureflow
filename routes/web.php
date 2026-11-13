@@ -65,6 +65,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/help', function () {
         return Inertia::render('Help');
     })->name('help');
+
+    //Delivery Proof
+    Route::post('/purchase-orders/{purchaseOrder}/proofs', [PurchaseOrderController::class, 'uploadProof'])->name('purchase-orders.proofs');
 });
 
 require __DIR__.'/auth.php';

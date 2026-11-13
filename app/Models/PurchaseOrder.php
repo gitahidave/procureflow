@@ -48,4 +48,9 @@ class PurchaseOrder extends Model
     {
         return $this->hasMany(Payment::class);
     }
+
+    public function deliveryProofs(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(DeliveryProof::class);
+    }
 }
