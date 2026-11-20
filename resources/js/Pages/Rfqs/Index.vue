@@ -1,13 +1,68 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Head, useForm, usePage, router } from '@inertiajs/vue3';
-import { ref, computed } from 'vue';
+import { ref, computed, watch } from 'vue';
 
 const props = defineProps({
     rfqs: Array,
+    categories: {
+        type: Array,
+        default: () => [],
+    },
+    filters: {
+        type: Object,
+        default: () => ({
+            search: '',
+            category: '',
+            status: '',
+        }),
+    },
 });
 
 const user = computed(() => usePage().props.auth.user);
+
+// --- Search & Filtering ---
+const search = ref(props.filters.search ?? '');
+const category = ref(props.filters.category ?? '');
+const status = ref(props.filters.status ?? '');
+
+let searchTimeout = null;
+
+const applyFilters = () => {
+    router.get(
+        route('rfqs.index'),
+        {
+            search: search.value.trim() || undefined,
+            category: category.value || undefined,
+            status: status.value || undefined,
+        },
+        {
+            preserveState: true,
+            preserveScroll: true,
+            replace: true,
+        }
+    );
+};
+
+watch(search, () => {
+    clearTimeout(searchTimeout);
+    searchTimeout = setTimeout(applyFilters, 300);
+});
+
+watch([category, status], () => {
+    applyFilters();
+});
+
+const clearFilters = () => {
+    search.value = '';
+    category.value = '';
+    status.value = '';
+    applyFilters();
+};
+
+const hasActiveFilters = computed(() => {
+    return Boolean(search.value.trim() || category.value || status.value);
+});
 
 // --- Buyer: Dynamic Itemized RFQ Form ---
 const showCreateModal = ref(false);
@@ -89,6 +144,59 @@ const submitBid = () => {
 
         <div class="py-8">
             <div class="mx-auto max-w-7xl space-y-6 sm:px-6 lg:px-8">
+                <!-- Search & Filter Toolbar -->
+                <div class="rounded-lg bg-white p-4 shadow-sm border border-gray-200 grid grid-cols-1 gap-3 sm:grid-cols-12 items-center">
+                    <div class="sm:col-span-5">
+                        <label for="rfq-search" class="sr-only">Search RFQs</label>
+                        <input
+                            id="rfq-search"
+                            v-model="search"
+                            type="text"
+                            placeholder="Search title, line item, or company..."
+                            class="w-full rounded-md border-gray-300 text-sm focus:border-indigo-500 focus:ring-indigo-500"
+                        />
+                    </div>
+
+                    <div class="sm:col-span-3">
+                        <label for="rfq-category" class="sr-only">Filter by Category</label>
+                        <select
+                            id="rfq-category"
+                            v-model="category"
+                            class="w-full rounded-md border-gray-300 text-sm focus:border-indigo-500 focus:ring-indigo-500"
+                        >
+                            <option value="">All Categories</option>
+                            <option v-for="cat in categories" :key="cat" :value="cat">
+                                {{ cat }}
+                            </option>
+                        </select>
+                    </div>
+
+                    <div class="sm:col-span-2">
+                        <label for="rfq-status" class="sr-only">Filter by Status</label>
+                        <select
+                            id="rfq-status"
+                            v-model="status"
+                            class="w-full rounded-md border-gray-300 text-sm focus:border-indigo-500 focus:ring-indigo-500"
+                        >
+                            <option value="">All Statuses</option>
+                            <option value="open">Open</option>
+                            <option value="awarded">Awarded</option>
+                            <option value="closed">Closed</option>
+                        </select>
+                    </div>
+
+                    <div class="sm:col-span-2 flex justify-end">
+                        <button
+                            type="button"
+                            :disabled="!hasActiveFilters"
+                            @click="clearFilters"
+                            class="w-full rounded-md border border-gray-300 px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                        >
+                            Reset Filters
+                        </button>
+                    </div>
+                </div>
+
                 <!-- RFQ Cards -->
                 <div
                     v-for="rfq in rfqs"
@@ -195,6 +303,24 @@ const submitBid = () => {
                         </div>
                     </div>
                 </div>
+
+                <!-- Empty State -->
+                <div
+                    v-if="!rfqs?.length"
+                    class="rounded-lg bg-white p-8 text-center shadow-sm border border-gray-200"
+                >
+                    <p class="text-sm font-medium text-gray-700">
+                        {{ hasActiveFilters ? 'No RFQs match your current search or filter criteria.' : 'No RFQs have been published yet.' }}
+                    </p>
+                    <button
+                        v-if="hasActiveFilters"
+                        type="button"
+                        @click="clearFilters"
+                        class="mt-3 rounded-md bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
+                    >
+                        Clear Filters
+                    </button>
+                </div>
             </div>
         </div>
 
@@ -277,4 +403,3 @@ const submitBid = () => {
         </div>
     </AuthenticatedLayout>
 </template>
-
