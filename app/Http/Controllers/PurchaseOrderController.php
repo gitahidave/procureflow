@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\DeliveryProof;
 use App\Models\PurchaseOrder;
+use App\Services\EtimsInvoiceService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -47,6 +48,22 @@ class PurchaseOrderController extends Controller
                 'search' => $filters['search'] ?? '',
                 'status' => $filters['status'] ?? '',
             ],
+        ]);
+    }
+
+    public function generateEtimsInvoice(PurchaseOrder $purchaseOrder, EtimsInvoiceService $etimsService)
+    {
+        $etimsService->generateAndTransmit($purchaseOrder);
+
+        return back()->with('success', 'eTIMS tax invoice record processed.');
+    }
+
+    public function showInvoice(PurchaseOrder $purchaseOrder)
+    {
+        $purchaseOrder->load(['rfq.items', 'buyer', 'supplier', 'payments']);
+
+        return Inertia::render('PurchaseOrders/Invoice', [
+            'order' => $purchaseOrder,
         ]);
     }
 

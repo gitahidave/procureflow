@@ -44,4 +44,11 @@ return [
         'callback_url' => env('MPESA_CALLBACK_URL'),
     ],
 
+    'etims' => [
+    'base_url' => env('ETIMS_BASE_URL'),
+    'api_key' => env('ETIMS_API_KEY'),
+    'branch_id' => env('ETIMS_BRANCH_ID', '00'),
+    'allow_simulation' => env('ETIMS_ALLOW_SIMULATION', true),
+    ],
+
 ];

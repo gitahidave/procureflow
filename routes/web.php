@@ -7,6 +7,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PurchaseOrderController;
+use App\Http\Controllers\ReportExportController;
 use App\Http\Controllers\RfqController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
@@ -39,9 +40,19 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/rfqs', [RfqController::class, 'index'])->name('rfqs.index');
     Route::get('/purchase-orders', [PurchaseOrderController::class, 'index'])->name('purchase-orders.index');
+
+    // eTIMS Tax Invoice View & Fiscal Sync
+    Route::get('/purchase-orders/{purchaseOrder}/invoice', [PurchaseOrderController::class, 'showInvoice'])
+        ->name('purchase-orders.invoice');
+    Route::post('/purchase-orders/{purchaseOrder}/etims-invoice', [PurchaseOrderController::class, 'generateEtimsInvoice'])
+        ->name('purchase-orders.etims-invoice');
+
+    // Help & Guide
     Route::get('/help', function () {
         return Inertia::render('Help');
     })->name('help');
+
+    // CSV Report Exports
     Route::get('/exports/rfqs', [ReportExportController::class, 'exportRfqs'])
         ->name('exports.rfqs');
     Route::get('/exports/purchase-orders', [ReportExportController::class, 'exportPurchaseOrders'])
@@ -75,9 +86,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::delete('/users/{user}', [AdminController::class, 'destroyUser'])->name('users.destroy');
         Route::patch('/rfqs/{rfq}/close', [AdminController::class, 'closeRfq'])->name('rfqs.close');
     });
-
-    //Help & Guide
-
 
     // Delivery Proof
     Route::post('/purchase-orders/{purchaseOrder}/proofs', [PurchaseOrderController::class, 'uploadProof'])->name('purchase-orders.proofs');
