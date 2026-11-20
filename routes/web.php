@@ -42,6 +42,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/help', function () {
         return Inertia::render('Help');
     })->name('help');
+    Route::get('/exports/rfqs', [ReportExportController::class, 'exportRfqs'])
+        ->name('exports.rfqs');
+    Route::get('/exports/purchase-orders', [ReportExportController::class, 'exportPurchaseOrders'])
+        ->name('exports.purchase-orders');
+    Route::get('/exports/payments', [ReportExportController::class, 'exportPayments'])
+        ->middleware('role:admin,finance_admin')
+        ->name('exports.payments');
 
     // Buyer (Procurement Officer) Routes
     Route::middleware('role:buyer')->group(function () {

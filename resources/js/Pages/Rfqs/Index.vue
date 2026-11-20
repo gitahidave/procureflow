@@ -64,6 +64,14 @@ const hasActiveFilters = computed(() => {
     return Boolean(search.value.trim() || category.value || status.value);
 });
 
+const exportUrl = computed(() => {
+    return route('exports.rfqs', {
+        search: search.value.trim() || undefined,
+        category: category.value || undefined,
+        status: status.value || undefined,
+    });
+});
+
 // --- Buyer: Dynamic Itemized RFQ Form ---
 const showCreateModal = ref(false);
 const rfqForm = useForm({
@@ -128,17 +136,25 @@ const submitBid = () => {
 
     <AuthenticatedLayout>
         <template #header>
-            <div class="flex items-center justify-between">
+            <div class="flex flex-wrap items-center justify-between gap-3">
                 <h2 class="text-xl font-semibold leading-tight text-gray-800">
                     Requests for Quotation (RFQs)
                 </h2>
-                <button
-                    v-if="user.role === 'buyer'"
-                    @click="showCreateModal = true"
-                    class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-indigo-700"
-                >
-                    + Create New RFQ
-                </button>
+                <div class="flex items-center gap-3">
+                    <a
+                        :href="exportUrl"
+                        class="rounded-md border border-gray-300 bg-white px-3.5 py-2 text-xs font-semibold text-gray-700 shadow-sm hover:bg-gray-50"
+                    >
+                        ↓ Export CSV
+                    </a>
+                    <button
+                        v-if="user.role === 'buyer'"
+                        @click="showCreateModal = true"
+                        class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-indigo-700"
+                    >
+                        + Create New RFQ
+                    </button>
+                </div>
             </div>
         </template>
 

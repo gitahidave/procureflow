@@ -55,6 +55,13 @@ const hasActiveFilters = computed(() => {
     return Boolean(search.value.trim() || status.value);
 });
 
+const exportUrl = computed(() => {
+    return route('exports.purchase-orders', {
+        search: search.value.trim() || undefined,
+        status: status.value || undefined,
+    });
+});
+
 // --- Finance Admin: M-Pesa STK Push Settlement ---
 const processingOrderId = ref(null);
 
@@ -116,10 +123,16 @@ const latestPaymentRef = (po) => {
 
     <AuthenticatedLayout>
         <template #header>
-            <div class="flex items-center justify-between">
+            <div class="flex flex-wrap items-center justify-between gap-3">
                 <h2 class="text-xl font-semibold leading-tight text-gray-800">
                     Purchase Orders & M-Pesa Settlements
                 </h2>
+                <a
+                    :href="exportUrl"
+                    class="rounded-md border border-gray-300 bg-white px-3.5 py-2 text-xs font-semibold text-gray-700 shadow-sm hover:bg-gray-50"
+                >
+                    ↓ Export POs (CSV)
+                </a>
             </div>
         </template>
 

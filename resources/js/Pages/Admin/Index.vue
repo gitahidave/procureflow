@@ -1,87 +1,112 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
-import { Head, router, useForm, usePage } from '@inertiajs/vue3';
-import { ref, computed } from 'vue';
+import { Head, useForm, usePage, router } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
 
 const props = defineProps({
     users: Array,
     payments: Array,
-    rfqs: Array,
+    stats: Object,
 });
 
 const currentUser = computed(() => usePage().props.auth.user);
-const activeTab = ref('users');
+const activeTab = ref('users'); // 'users' | 'payments'
 
-// --- Create New User / Staff Modal ---
+// --- Search & Role Filters ---
+const userSearch = ref('');
+const roleFilter = ref('');
+const statusFilter = ref('');
+const paymentSearch = ref('');
+
+const filteredUsers = computed(() => {
+    return (props.users || []).filter((u) => {
+        const matchesRole = !roleFilter.value || u.role === roleFilter.value;
+        const matchesStatus = !statusFilter.value || u.status === statusFilter.value;
+        const term = userSearch.value.trim().toLowerCase();
+        const matchesTerm =
+            !term ||
+            u.name?.toLowerCase().includes(term) ||
+            u.email?.toLowerCase().includes(term) ||
+            u.company_name?.toLowerCase().includes(term) ||
+            u.kra_pin?.toLowerCase().includes(term);
+
+        return matchesRole && matchesStatus && matchesTerm;
+    });
+});
+
+const filteredPayments = computed(() => {
+    const term = paymentSearch.value.trim().toLowerCase();
+    if (!term) return props.payments || [];
+
+    return (props.payments || []).filter(
+        (p) =>
+            p.transaction_reference?.toLowerCase().includes(term) ||
+            p.phone_number?.toLowerCase().includes(term) ||
+            String(p.purchase_order_id).includes(term.replace(/^po-/i, '')) ||
+            p.purchase_order?.supplier?.company_name?.toLowerCase().includes(term)
+    );
+});
+
+// --- Create User Modal ---
 const showCreateUserModal = ref(false);
-const createUserForm = useForm({
+const userForm = useForm({
     name: '',
     email: '',
-    password: '',
-    role: 'finance_admin',
-    company_name: currentUser.value?.company_name || '',
+    company_name: '',
     phone_number: '',
+    role: 'buyer',
+    status: 'active',
+    password: '',
 });
 
 const submitNewUser = () => {
-    createUserForm.post(route('admin.users.store'), {
+    userForm.post(route('admin.users.store'), {
         preserveScroll: true,
         onSuccess: () => {
             showCreateUserModal.value = false;
-            createUserForm.reset('name', 'email', 'password', 'phone_number');
+            userForm.reset();
         },
     });
 };
 
-// --- Reset Password Modal ---
-const userForPasswordReset = ref(null);
-const resetPasswordForm = useForm({
-    password: '',
-});
-
-const submitPasswordReset = () => {
-    resetPasswordForm.patch(route('admin.users.password', userForPasswordReset.value.id), {
-        preserveScroll: true,
-        onSuccess: () => {
-            userForPasswordReset.value = null;
-            resetPasswordForm.reset();
+// --- Update Role & Status ---
+const updateUser = (user, newRole, newStatus) => {
+    router.patch(
+        route('admin.users.update', user.id),
+        {
+            role: newRole,
+            status: newStatus,
         },
-    });
+        { preserveScroll: true }
+    );
 };
 
-const updateRole = (userId, newRole) => {
-    router.patch(route('admin.users.role', userId), { role: newRole }, { preserveScroll: true });
-};
-
+// --- Delete User ---
 const deleteUser = (user) => {
-    if (confirm(`Revoke access and delete account for ${user.name}?`)) {
-        router.delete(route('admin.users.destroy', user.id), { preserveScroll: true });
-    }
-};
-
-const forceCloseRfq = (rfqId) => {
-    if (confirm('Force-close this RFQ and reject all pending bids?')) {
-        router.patch(route('admin.rfqs.close', rfqId), {}, { preserveScroll: true });
+    if (confirm(`Permanently remove ${user.name} (${user.email})?`)) {
+        router.delete(route('admin.users.destroy', user.id), {
+            preserveScroll: true,
+        });
     }
 };
 </script>
 
 <template>
-    <Head title="IT & System Administration" />
+    <Head title="IT Admin & System Management" />
 
     <AuthenticatedLayout>
         <template #header>
-            <div class="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                    <h2 class="text-xl font-semibold leading-tight text-gray-800">
-                        IT & System Administration
-                    </h2>
-                    <p class="text-xs text-gray-500 mt-0.5">
-                        Provision staff accounts, assign RBAC roles, reset passwords, and audit M-Pesa logs
-                    </p>
-                </div>
-
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <h2 class="text-xl font-semibold leading-tight text-gray-800">
+                    IT Administration & System Governance
+                </h2>
                 <div class="flex items-center gap-3">
+                    <a
+                        :href="route('exports.payments')"
+                        class="rounded-md border border-gray-300 bg-white px-3.5 py-2 text-xs font-semibold text-gray-700 shadow-sm hover:bg-gray-50"
+                    >
+                        ↓ Export M-Pesa Audit (CSV)
+                    </a>
                     <button
                         @click="showCreateUserModal = true"
                         class="rounded-md bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-indigo-700"
@@ -94,211 +119,270 @@ const forceCloseRfq = (rfqId) => {
 
         <div class="py-8">
             <div class="mx-auto max-w-7xl space-y-6 sm:px-6 lg:px-8">
-                <!-- Tabs -->
-                <div class="flex gap-2 border-b border-gray-200 pb-3">
+                <!-- Summary Cards -->
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-4">
+                    <div class="rounded-lg bg-white p-5 shadow-sm border border-gray-200">
+                        <p class="text-xs font-medium uppercase text-gray-500">Total Users</p>
+                        <p class="mt-2 text-2xl font-bold text-gray-900">{{ stats?.total_users ?? users?.length ?? 0 }}</p>
+                    </div>
+                    <div class="rounded-lg bg-white p-5 shadow-sm border border-gray-200">
+                        <p class="text-xs font-medium uppercase text-gray-500">Pending Approvals</p>
+                        <p class="mt-2 text-2xl font-bold text-amber-600">{{ stats?.pending_users ?? 0 }}</p>
+                    </div>
+                    <div class="rounded-lg bg-white p-5 shadow-sm border border-gray-200">
+                        <p class="text-xs font-medium uppercase text-gray-500">Active Suppliers</p>
+                        <p class="mt-2 text-2xl font-bold text-emerald-600">{{ stats?.suppliers ?? 0 }}</p>
+                    </div>
+                    <div class="rounded-lg bg-white p-5 shadow-sm border border-gray-200">
+                        <p class="text-xs font-medium uppercase text-gray-500">M-Pesa Transactions</p>
+                        <p class="mt-2 text-2xl font-bold text-indigo-600">{{ payments?.length ?? 0 }}</p>
+                    </div>
+                </div>
+
+                <!-- Navigation Tabs -->
+                <div class="border-b border-gray-200 flex gap-6">
                     <button
+                        type="button"
                         @click="activeTab = 'users'"
-                        :class="activeTab === 'users' ? 'bg-indigo-600 text-white' : 'bg-white text-gray-700 border'"
-                        class="rounded-md px-3.5 py-1.5 text-xs font-semibold"
+                        :class="activeTab === 'users' ? 'border-indigo-600 text-indigo-600' : 'border-transparent text-gray-500 hover:text-gray-700'"
+                        class="border-b-2 pb-3 text-sm font-semibold"
                     >
-                        User Directory ({{ users.length }})
+                        Users & Role Access ({{ filteredUsers.length }})
                     </button>
                     <button
+                        type="button"
                         @click="activeTab = 'payments'"
-                        :class="activeTab === 'payments' ? 'bg-emerald-600 text-white' : 'bg-white text-gray-700 border'"
-                        class="rounded-md px-3.5 py-1.5 text-xs font-semibold"
+                        :class="activeTab === 'payments' ? 'border-indigo-600 text-indigo-600' : 'border-transparent text-gray-500 hover:text-gray-700'"
+                        class="border-b-2 pb-3 text-sm font-semibold"
                     >
-                        M-Pesa Audit Log ({{ payments.length }})
-                    </button>
-                    <button
-                        @click="activeTab = 'rfqs'"
-                        :class="activeTab === 'rfqs' ? 'bg-amber-600 text-white' : 'bg-white text-gray-700 border'"
-                        class="rounded-md px-3.5 py-1.5 text-xs font-semibold"
-                    >
-                        RFQ Governance ({{ rfqs.length }})
+                        M-Pesa Payment Audit Log ({{ filteredPayments.length }})
                     </button>
                 </div>
 
-                <!-- TAB 1: User Provisioning & Management -->
-                <div v-if="activeTab === 'users'" class="overflow-hidden rounded-lg bg-white shadow-sm border border-gray-200">
-                    <table class="min-w-full divide-y divide-gray-200 text-sm">
-                        <thead class="bg-gray-50">
-                            <tr>
-                                <th class="px-4 py-3 text-left font-semibold text-gray-600">Staff / Vendor</th>
-                                <th class="px-4 py-3 text-left font-semibold text-gray-600">Organization</th>
-                                <th class="px-4 py-3 text-left font-semibold text-gray-600">M-Pesa Phone</th>
-                                <th class="px-4 py-3 text-left font-semibold text-gray-600">Role</th>
-                                <th class="px-4 py-3 text-right font-semibold text-gray-600">Account Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-gray-100">
-                            <tr v-for="u in users" :key="u.id">
-                                <td class="px-4 py-3">
-                                    <p class="font-semibold text-gray-900">{{ u.name }}</p>
-                                    <p class="text-xs text-gray-500">{{ u.email }}</p>
-                                </td>
-                                <td class="px-4 py-3 text-gray-700">{{ u.company_name }}</td>
-                                <td class="px-4 py-3 font-mono text-xs text-gray-600">{{ u.phone_number }}</td>
-                                <td class="px-4 py-3">
-                                    <select
-                                        :value="u.role"
-                                        :disabled="u.id === currentUser.id"
-                                        @change="updateRole(u.id, $event.target.value)"
-                                        class="rounded-md border-gray-300 text-xs font-semibold disabled:bg-gray-100"
-                                    >
-                                        <option value="admin">IT / System Admin</option>
-                                        <option value="buyer">Procurement Officer (Buyer)</option>
-                                        <option value="finance_admin">Finance Admin</option>
-                                        <option value="supplier">Supplier / Vendor</option>
-                                    </select>
-                                </td>
-                                <td class="px-4 py-3 text-right space-x-2">
-                                    <button
-                                        @click="userForPasswordReset = u"
-                                        class="rounded border border-gray-300 px-2.5 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50"
-                                    >
-                                        Reset Password
-                                    </button>
-                                    <button
-                                        v-if="u.id !== currentUser.id"
-                                        @click="deleteUser(u)"
-                                        class="rounded bg-red-50 px-2.5 py-1 text-xs font-medium text-red-600 hover:bg-red-100"
-                                    >
-                                        Remove
-                                    </button>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
+                <!-- TAB 1: Users & RBAC Management -->
+                <div v-if="activeTab === 'users'" class="space-y-4">
+                    <div class="rounded-lg bg-white p-4 shadow-sm border border-gray-200 grid grid-cols-1 gap-3 sm:grid-cols-12">
+                        <div class="sm:col-span-6">
+                            <input
+                                v-model="userSearch"
+                                type="text"
+                                placeholder="Search name, email, company, or KRA PIN..."
+                                class="w-full rounded-md border-gray-300 text-sm focus:border-indigo-500 focus:ring-indigo-500"
+                            />
+                        </div>
+                        <div class="sm:col-span-3">
+                            <select
+                                v-model="roleFilter"
+                                class="w-full rounded-md border-gray-300 text-sm focus:border-indigo-500 focus:ring-indigo-500"
+                            >
+                                <option value="">All Roles</option>
+                                <option value="admin">IT Admin</option>
+                                <option value="buyer">Buyer</option>
+                                <option value="supplier">Supplier</option>
+                                <option value="finance_admin">Finance Admin</option>
+                            </select>
+                        </div>
+                        <div class="sm:col-span-3">
+                            <select
+                                v-model="statusFilter"
+                                class="w-full rounded-md border-gray-300 text-sm focus:border-indigo-500 focus:ring-indigo-500"
+                            >
+                                <option value="">All Account Statuses</option>
+                                <option value="active">Active</option>
+                                <option value="pending">Pending</option>
+                                <option value="suspended">Suspended</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="overflow-hidden rounded-lg bg-white shadow-sm border border-gray-200">
+                        <table class="min-w-full divide-y divide-gray-200 text-sm">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-4 py-3 text-left font-semibold text-gray-600">User</th>
+                                    <th class="px-4 py-3 text-left font-semibold text-gray-600">Company / KRA PIN</th>
+                                    <th class="px-4 py-3 text-left font-semibold text-gray-600">Role</th>
+                                    <th class="px-4 py-3 text-left font-semibold text-gray-600">Status</th>
+                                    <th class="px-4 py-3 text-right font-semibold text-gray-600">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-100">
+                                <tr v-for="u in filteredUsers" :key="u.id">
+                                    <td class="px-4 py-3">
+                                        <p class="font-semibold text-gray-900">{{ u.name }}</p>
+                                        <p class="text-xs text-gray-500">{{ u.email }}</p>
+                                    </td>
+                                    <td class="px-4 py-3">
+                                        <p class="text-gray-800">{{ u.company_name || '—' }}</p>
+                                        <p class="font-mono text-xs text-gray-500">{{ u.kra_pin || 'No PIN' }}</p>
+                                    </td>
+                                    <td class="px-4 py-3">
+                                        <select
+                                            :value="u.role"
+                                            :disabled="u.id === currentUser.id"
+                                            @change="updateUser(u, $event.target.value, u.status)"
+                                            class="rounded-md border-gray-300 text-xs focus:border-indigo-500 focus:ring-indigo-500 disabled:opacity-50"
+                                        >
+                                            <option value="admin">IT Admin</option>
+                                            <option value="buyer">Buyer</option>
+                                            <option value="supplier">Supplier</option>
+                                            <option value="finance_admin">Finance Admin</option>
+                                        </select>
+                                    </td>
+                                    <td class="px-4 py-3">
+                                        <select
+                                            :value="u.status"
+                                            :disabled="u.id === currentUser.id"
+                                            @change="updateUser(u, u.role, $event.target.value)"
+                                            :class="{
+                                                'text-green-700 bg-green-50 border-green-200': u.status === 'active',
+                                                'text-amber-700 bg-amber-50 border-amber-200': u.status === 'pending',
+                                                'text-red-700 bg-red-50 border-red-200': u.status === 'suspended',
+                                            }"
+                                            class="rounded-md text-xs font-semibold disabled:opacity-50"
+                                        >
+                                            <option value="active">Active</option>
+                                            <option value="pending">Pending</option>
+                                            <option value="suspended">Suspended</option>
+                                        </select>
+                                    </td>
+                                    <td class="px-4 py-3 text-right">
+                                        <button
+                                            v-if="u.id !== currentUser.id"
+                                            type="button"
+                                            @click="deleteUser(u)"
+                                            class="text-xs font-semibold text-red-600 hover:text-red-800"
+                                        >
+                                            Delete
+                                        </button>
+                                        <span v-else class="text-xs text-gray-400">Current Session</span>
+                                    </td>
+                                </tr>
+                                <tr v-if="!filteredUsers.length">
+                                    <td colspan="5" class="px-4 py-8 text-center text-sm text-gray-500">
+                                        No user accounts match the active filters.
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
 
                 <!-- TAB 2: M-Pesa Payment Audit Log -->
-                <div v-if="activeTab === 'payments'" class="overflow-hidden rounded-lg bg-white shadow-sm border border-gray-200">
-                    <table class="min-w-full divide-y divide-gray-200 text-sm">
-                        <thead class="bg-gray-50">
-                            <tr>
-                                <th class="px-4 py-3 text-left font-semibold text-gray-600">M-Pesa Reference</th>
-                                <th class="px-4 py-3 text-left font-semibold text-gray-600">PO / RFQ</th>
-                                <th class="px-4 py-3 text-left font-semibold text-gray-600">Recipient</th>
-                                <th class="px-4 py-3 text-right font-semibold text-gray-600">Amount (KES)</th>
-                                <th class="px-4 py-3 text-center font-semibold text-gray-600">Status</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-gray-100">
-                            <tr v-for="pay in payments" :key="pay.id">
-                                <td class="px-4 py-3 font-mono text-xs font-bold">{{ pay.transaction_reference || 'N/A' }}</td>
-                                <td class="px-4 py-3">PO-{{ pay.purchase_order_id }} • {{ pay.purchase_order?.rfq?.title }}</td>
-                                <td class="px-4 py-3">{{ pay.purchase_order?.supplier?.company_name }} ({{ pay.phone_number }})</td>
-                                <td class="px-4 py-3 text-right font-semibold">{{ Number(pay.amount).toLocaleString() }}</td>
-                                <td class="px-4 py-3 text-center uppercase text-xs font-bold">{{ pay.status }}</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
+                <div v-if="activeTab === 'payments'" class="space-y-4">
+                    <div class="rounded-lg bg-white p-4 shadow-sm border border-gray-200">
+                        <input
+                            v-model="paymentSearch"
+                            type="text"
+                            placeholder="Search M-Pesa receipt reference, PO #, phone number, or supplier..."
+                            class="w-full sm:w-96 rounded-md border-gray-300 text-sm focus:border-indigo-500 focus:ring-indigo-500"
+                        />
+                    </div>
 
-                <!-- TAB 3: RFQ Governance -->
-                <div v-if="activeTab === 'rfqs'" class="overflow-hidden rounded-lg bg-white shadow-sm border border-gray-200">
-                    <table class="min-w-full divide-y divide-gray-200 text-sm">
-                        <thead class="bg-gray-50">
-                            <tr>
-                                <th class="px-4 py-3 text-left font-semibold text-gray-600">RFQ Title</th>
-                                <th class="px-4 py-3 text-left font-semibold text-gray-600">Buyer</th>
-                                <th class="px-4 py-3 text-center font-semibold text-gray-600">Status</th>
-                                <th class="px-4 py-3 text-right font-semibold text-gray-600">Action</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-gray-100">
-                            <tr v-for="rfq in rfqs" :key="rfq.id">
-                                <td class="px-4 py-3 font-medium">{{ rfq.title }}</td>
-                                <td class="px-4 py-3">{{ rfq.buyer?.company_name }}</td>
-                                <td class="px-4 py-3 text-center uppercase text-xs font-bold">{{ rfq.status }}</td>
-                                <td class="px-4 py-3 text-right">
-                                    <button
-                                        v-if="rfq.status === 'open'"
-                                        @click="forceCloseRfq(rfq.id)"
-                                        class="rounded bg-red-600 px-3 py-1 text-xs font-semibold text-white hover:bg-red-700"
-                                    >
-                                        Force Close
-                                    </button>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
+                    <div class="overflow-hidden rounded-lg bg-white shadow-sm border border-gray-200">
+                        <table class="min-w-full divide-y divide-gray-200 text-sm">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-4 py-3 text-left font-semibold text-gray-600">Receipt Ref</th>
+                                    <th class="px-4 py-3 text-left font-semibold text-gray-600">PO #</th>
+                                    <th class="px-4 py-3 text-left font-semibold text-gray-600">Supplier</th>
+                                    <th class="px-4 py-3 text-left font-semibold text-gray-600">Phone</th>
+                                    <th class="px-4 py-3 text-right font-semibold text-gray-600">Amount (KES)</th>
+                                    <th class="px-4 py-3 text-center font-semibold text-gray-600">Status</th>
+                                    <th class="px-4 py-3 text-right font-semibold text-gray-600">Date</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-100">
+                                <tr v-for="pay in filteredPayments" :key="pay.id">
+                                    <td class="px-4 py-3 font-mono text-xs font-semibold text-gray-900">
+                                        {{ pay.transaction_reference || 'Pending Callback' }}
+                                    </td>
+                                    <td class="px-4 py-3 font-medium text-gray-800">PO-{{ pay.purchase_order_id }}</td>
+                                    <td class="px-4 py-3 text-gray-700">{{ pay.purchase_order?.supplier?.company_name || '—' }}</td>
+                                    <td class="px-4 py-3 font-mono text-xs text-gray-600">{{ pay.phone_number }}</td>
+                                    <td class="px-4 py-3 text-right font-semibold text-gray-900">
+                                        {{ Number(pay.amount).toLocaleString() }}
+                                    </td>
+                                    <td class="px-4 py-3 text-center">
+                                        <span
+                                            :class="{
+                                                'bg-green-100 text-green-800': pay.status === 'completed',
+                                                'bg-amber-100 text-amber-800': pay.status === 'pending',
+                                                'bg-red-100 text-red-800': pay.status === 'failed',
+                                            }"
+                                            class="rounded-full px-2.5 py-0.5 text-xs font-semibold uppercase"
+                                        >
+                                            {{ pay.status }}
+                                        </span>
+                                    </td>
+                                    <td class="px-4 py-3 text-right text-xs text-gray-500">
+                                        {{ new Date(pay.created_at).toLocaleString() }}
+                                    </td>
+                                </tr>
+                                <tr v-if="!filteredPayments.length">
+                                    <td colspan="7" class="px-4 py-8 text-center text-sm text-gray-500">
+                                        No M-Pesa payment records found.
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             </div>
         </div>
 
-        <!-- Modal: Onboard New Staff / User -->
+        <!-- Modal: Create User / Staff -->
         <div v-if="showCreateUserModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
             <div class="w-full max-w-md rounded-lg bg-white p-6 shadow-xl">
-                <h3 class="text-lg font-bold text-gray-900">Onboard New Staff / User</h3>
-                <p class="text-xs text-gray-500 mt-0.5">Create an account and assign system access immediately.</p>
-
+                <h3 class="text-lg font-bold text-gray-900">Provision New User</h3>
                 <form @submit.prevent="submitNewUser" class="mt-4 space-y-3">
                     <div>
                         <label class="block text-xs font-medium text-gray-700">Full Name</label>
-                        <input v-model="createUserForm.name" type="text" required class="mt-1 w-full rounded-md border-gray-300 text-sm" />
-                        <p v-if="createUserForm.errors.name" class="text-xs text-red-600 mt-1">{{ createUserForm.errors.name }}</p>
+                        <input v-model="userForm.name" type="text" required class="mt-1 w-full rounded-md border-gray-300 text-sm" />
                     </div>
-
                     <div>
-                        <label class="block text-xs font-medium text-gray-700">Work Email</label>
-                        <input v-model="createUserForm.email" type="email" required class="mt-1 w-full rounded-md border-gray-300 text-sm" />
-                        <p v-if="createUserForm.errors.email" class="text-xs text-red-600 mt-1">{{ createUserForm.errors.email }}</p>
+                        <label class="block text-xs font-medium text-gray-700">Email Address</label>
+                        <input v-model="userForm.email" type="email" required class="mt-1 w-full rounded-md border-gray-300 text-sm" />
                     </div>
-
                     <div class="grid grid-cols-2 gap-3">
                         <div>
-                            <label class="block text-xs font-medium text-gray-700">System Role</label>
-                            <select v-model="createUserForm.role" class="mt-1 w-full rounded-md border-gray-300 text-sm">
+                            <label class="block text-xs font-medium text-gray-700">Company Name</label>
+                            <input v-model="userForm.company_name" type="text" class="mt-1 w-full rounded-md border-gray-300 text-sm" />
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700">M-Pesa Phone</label>
+                            <input v-model="userForm.phone_number" type="text" placeholder="2547..." class="mt-1 w-full rounded-md border-gray-300 text-sm" />
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700">Role</label>
+                            <select v-model="userForm.role" class="mt-1 w-full rounded-md border-gray-300 text-sm">
+                                <option value="buyer">Buyer</option>
+                                <option value="supplier">Supplier</option>
                                 <option value="finance_admin">Finance Admin</option>
-                                <option value="buyer">Procurement Officer</option>
-                                <option value="supplier">Supplier / Vendor</option>
-                                <option value="admin">IT / System Admin</option>
+                                <option value="admin">IT Admin</option>
                             </select>
                         </div>
-
                         <div>
-                            <label class="block text-xs font-medium text-gray-700">M-Pesa Phone (254...)</label>
-                            <input v-model="createUserForm.phone_number" type="text" placeholder="254712345678" required class="mt-1 w-full rounded-md border-gray-300 text-sm" />
+                            <label class="block text-xs font-medium text-gray-700">Status</label>
+                            <select v-model="userForm.status" class="mt-1 w-full rounded-md border-gray-300 text-sm">
+                                <option value="active">Active</option>
+                                <option value="pending">Pending</option>
+                            </select>
                         </div>
                     </div>
-
-                    <div>
-                        <label class="block text-xs font-medium text-gray-700">Company / Department Name</label>
-                        <input v-model="createUserForm.company_name" type="text" required class="mt-1 w-full rounded-md border-gray-300 text-sm" />
-                    </div>
-
                     <div>
                         <label class="block text-xs font-medium text-gray-700">Temporary Password</label>
-                        <input v-model="createUserForm.password" type="password" required class="mt-1 w-full rounded-md border-gray-300 text-sm" />
-                        <p v-if="createUserForm.errors.password" class="text-xs text-red-600 mt-1">{{ createUserForm.errors.password }}</p>
+                        <input v-model="userForm.password" type="password" required class="mt-1 w-full rounded-md border-gray-300 text-sm" />
                     </div>
 
                     <div class="flex justify-end gap-3 pt-4 border-t">
-                        <button type="button" @click="showCreateUserModal = false" class="rounded-md border px-4 py-2 text-sm text-gray-600">Cancel</button>
-                        <button type="submit" :disabled="createUserForm.processing" class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">
-                            Create Account
+                        <button type="button" @click="showCreateUserModal = false" class="rounded-md border px-4 py-2 text-sm text-gray-600">
+                            Cancel
                         </button>
-                    </div>
-                </form>
-            </div>
-        </div>
-
-        <!-- Modal: Reset User Password -->
-        <div v-if="userForPasswordReset" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-            <div class="w-full max-w-sm rounded-lg bg-white p-6 shadow-xl">
-                <h3 class="text-base font-bold text-gray-900">Reset Password: {{ userForPasswordReset.name }}</h3>
-                <form @submit.prevent="submitPasswordReset" class="mt-4 space-y-4">
-                    <div>
-                        <label class="block text-xs font-medium text-gray-700">New Temporary Password</label>
-                        <input v-model="resetPasswordForm.password" type="password" required class="mt-1 w-full rounded-md border-gray-300 text-sm" />
-                        <p v-if="resetPasswordForm.errors.password" class="text-xs text-red-600 mt-1">{{ resetPasswordForm.errors.password }}</p>
-                    </div>
-                    <div class="flex justify-end gap-2 pt-3 border-t">
-                        <button type="button" @click="userForPasswordReset = null" class="rounded-md border px-3 py-1.5 text-xs text-gray-600">Cancel</button>
-                        <button type="submit" :disabled="resetPasswordForm.processing" class="rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700">
-                            Update Password
+                        <button type="submit" :disabled="userForm.processing" class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">
+                            Create User
                         </button>
                     </div>
                 </form>
