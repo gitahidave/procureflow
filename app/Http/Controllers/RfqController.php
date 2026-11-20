@@ -8,11 +8,50 @@ use Inertia\Inertia;
 
 class RfqController extends Controller
 {
-    // Display list of open RFQs
-    public function index()
+    // Display list of RFQs with search and filter support
+    public function index(Request $request)
     {
-        $rfqs = Rfq::with(['buyer', 'items', 'bids'])->latest()->get();
-        return Inertia::render('Rfqs/Index', ['rfqs' => $rfqs]);
+        $filters = $request->only(['search', 'category', 'status']);
+
+        $rfqs = Rfq::with(['buyer', 'items', 'bids'])
+            ->when($filters['search'] ?? null, function ($query, $search) {
+                $query->where(function ($q) use ($search) {
+                    $q->where('title', 'like', "%{$search}%")
+                        ->orWhere('category', 'like', "%{$search}%")
+                        ->orWhereHas('buyer', function ($buyerQuery) use ($search) {
+                            $buyerQuery->where('company_name', 'like', "%{$search}%")
+                                ->orWhere('name', 'like', "%{$search}%");
+                        })
+                        ->orWhereHas('items', function ($itemQuery) use ($search) {
+                            $itemQuery->where('item_name', 'like', "%{$search}%");
+                        });
+                });
+            })
+            ->when($filters['category'] ?? null, function ($query, $category) {
+                $query->where('category', $category);
+            })
+            ->when($filters['status'] ?? null, function ($query, $status) {
+                $query->where('status', $status);
+            })
+            ->latest()
+            ->get();
+
+        $categories = Rfq::query()
+            ->whereNotNull('category')
+            ->where('category', '!=', '')
+            ->distinct()
+            ->orderBy('category')
+            ->pluck('category');
+
+        return Inertia::render('Rfqs/Index', [
+            'rfqs' => $rfqs,
+            'categories' => $categories,
+            'filters' => [
+                'search' => $filters['search'] ?? '',
+                'category' => $filters['category'] ?? '',
+                'status' => $filters['status'] ?? '',
+            ],
+        ]);
     }
 
     // Store a new RFQ with items (Buyer only)
