@@ -36,7 +36,7 @@ class DatabaseSeeder extends Seeder
             'email' => 'finance@procureflow.test',
             'password' => Hash::make('password'),
             'role' => 'finance_admin',
-            'company_name' => 'ProcureFlow Corp Finance',
+            'company_name' => 'Global Logistics Ltd',
             'phone_number' => '254733445566',
         ]);
     }

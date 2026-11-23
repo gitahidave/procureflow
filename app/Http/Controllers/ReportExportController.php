@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Payment;
 use App\Models\PurchaseOrder;
 use App\Models\Rfq;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -21,6 +22,21 @@ class ReportExportController extends Controller
 
         return data_get($entity, 'company.kra_pin')
             ?? data_get($entity, 'kra_pin')
+            ?? 'N/A';
+    }
+
+    /**
+     * Resolve a company/KRA name from an entity (supports ->company->name, ->company_name, and ->name).
+     */
+    private function resolveCompanyName($entity): string
+    {
+        if (! $entity) {
+            return 'N/A';
+        }
+
+        return data_get($entity, 'company.name')
+            ?? data_get($entity, 'company_name')
+            ?? data_get($entity, 'name')
             ?? 'N/A';
     }
 
@@ -44,18 +60,131 @@ class ReportExportController extends Controller
     }
 
     /**
+     * Resolve taxable (net) amount as a formatted string.
+     */
+    private function resolveTaxableAmount(PurchaseOrder $po): string
+    {
+        if ($po->subtotal_amount !== null) {
+            return number_format((float) $po->subtotal_amount, 2, '.', '');
+        }
+
+        $vatRate = (float) ($po->vat_rate ?? 16.00);
+        $grossTotal = (float) $po->total_amount;
+
+        return $this->calculateVatBreakdown($grossTotal, $vatRate)['net'];
+    }
+
+    /**
+     * Resolve whether a purchase order is Local or Import.
+     */
+    private function resolvePurchaseType(PurchaseOrder $po): string
+    {
+        $rawType = data_get($po, 'purchase_type')
+            ?? data_get($po, 'rfq.purchase_type')
+            ?? 'Local';
+
+        return strtolower((string) $rawType) === 'import' ? 'Import' : 'Local';
+    }
+
+    /**
+     * Resolve the eTIMS invoice date for the purchase order.
+     */
+    private function resolveInvoiceDate(PurchaseOrder $po): string
+    {
+        $date = $po->etims_transmitted_at
+            ?? $po->invoice_date
+            ?? $po->created_at;
+
+        return $date ? $date->format('Y-m-d') : 'N/A';
+    }
+
+    /**
+     * Resolve nature of purchase/sales from RFQ category/title or PO field.
+     */
+    private function resolveNature(PurchaseOrder $po): string
+    {
+        return data_get($po, 'nature_of_purchase')
+            ?? data_get($po, 'nature_of_sales')
+            ?? data_get($po, 'rfq.category')
+            ?? data_get($po, 'rfq.title')
+            ?? 'N/A';
+    }
+
+    /**
+     * Resolve custom entry number for import purchases/sales.
+     */
+    private function resolveCustomEntry(PurchaseOrder $po, string $purchaseType): string
+    {
+        if ($purchaseType !== 'Import') {
+            return 'N/A';
+        }
+
+        return data_get($po, 'custom_entry_number')
+            ?? data_get($po, 'custom_entry')
+            ?? data_get($po, 'rfq.custom_entry_number')
+            ?? 'N/A';
+    }
+
+    /**
+     * Build filtered PurchaseOrder query scoped by user role when applicable.
+     */
+    private function buildFilteredOrdersQuery(Request $request, bool $isSupplier): Builder
+    {
+        $user = $request->user();
+        $filters = $request->only(['search', 'status']);
+
+        return PurchaseOrder::with(['rfq', 'buyer.company', 'supplier.company'])
+            ->when($user, function (Builder $query) use ($user, $isSupplier) {
+                if ($isSupplier) {
+                    $query->where('supplier_id', $user->id);
+                } elseif ($user->role === 'buyer') {
+                    $query->where('buyer_id', $user->id);
+                }
+            })
+            ->when($filters['search'] ?? null, function (Builder $query, $search) {
+                $cleanId = preg_replace('/^PO-/i', '', trim($search));
+
+                $query->where(function (Builder $q) use ($search, $cleanId) {
+                    if ($cleanId !== '' && is_numeric($cleanId)) {
+                        $q->where('id', (int) $cleanId);
+                    }
+                    $q->orWhereHas('rfq', fn (Builder $r) => $r->where('title', 'like', "%{$search}%"))
+                        ->orWhereHas('supplier', function (Builder $s) use ($search) {
+                            $s->where('company_name', 'like', "%{$search}%")
+                                ->orWhereHas('company', function (Builder $c) use ($search) {
+                                    $c->where('name', 'like', "%{$search}%")
+                                        ->orWhere('kra_pin', 'like', "%{$search}%");
+                                });
+                        })
+                        ->orWhereHas('buyer', function (Builder $b) use ($search) {
+                            $b->where('company_name', 'like', "%{$search}%")
+                                ->orWhereHas('company', function (Builder $c) use ($search) {
+                                    $c->where('name', 'like', "%{$search}%")
+                                        ->orWhere('kra_pin', 'like', "%{$search}%");
+                                });
+                        });
+                });
+            })
+            ->when($filters['status'] ?? null, fn (Builder $q, $status) => $q->where('status', $status))
+            ->latest();
+    }
+
+    /**
      * Export filtered RFQs to CSV.
      */
     public function exportRfqs(Request $request): StreamedResponse
     {
         $filters = $request->only(['search', 'category', 'status']);
 
-        $rfqs = Rfq::with(['buyer', 'items', 'bids'])
+        $rfqs = Rfq::with(['buyer.company', 'items', 'bids'])
             ->when($filters['search'] ?? null, function ($query, $search) {
                 $query->where(function ($q) use ($search) {
                     $q->where('title', 'like', "%{$search}%")
                         ->orWhere('category', 'like', "%{$search}%")
-                        ->orWhereHas('buyer', fn ($b) => $b->where('company_name', 'like', "%{$search}%"))
+                        ->orWhereHas('buyer', function ($b) use ($search) {
+                            $b->where('company_name', 'like', "%{$search}%")
+                                ->orWhereHas('company', fn ($c) => $c->where('name', 'like', "%{$search}%"));
+                        })
                         ->orWhereHas('items', fn ($i) => $i->where('item_name', 'like', "%{$search}%"));
                 });
             })
@@ -93,7 +222,7 @@ class ReportExportController extends Controller
                     'RFQ-' . $rfq->id,
                     $rfq->title,
                     $rfq->category,
-                    $rfq->buyer?->company_name ?? 'N/A',
+                    $this->resolveCompanyName($rfq->buyer),
                     $this->resolveKraPin($rfq->buyer),
                     $breakdown['net'],
                     $breakdown['vat'],
@@ -113,89 +242,44 @@ class ReportExportController extends Controller
     }
 
     /**
-     * Export filtered Purchase Orders to CSV (VAT & eTIMS ready).
+     * Export Purchase CSV for buyers (or Sales CSV automatically when requested by a supplier).
      */
     public function exportPurchaseOrders(Request $request): StreamedResponse
     {
-        $filters = $request->only(['search', 'status']);
+        if ($request->user()?->role === 'supplier') {
+            return $this->exportSales($request);
+        }
 
-        $orders = PurchaseOrder::with(['rfq', 'buyer', 'supplier', 'payments'])
-            ->when($filters['search'] ?? null, function ($query, $search) {
-                $cleanId = preg_replace('/^PO-/i', '', trim($search));
-
-                $query->where(function ($q) use ($search, $cleanId) {
-                    if ($cleanId !== '' && is_numeric($cleanId)) {
-                        $q->where('id', (int) $cleanId);
-                    }
-                    $q->orWhereHas('rfq', fn ($r) => $r->where('title', 'like', "%{$search}%"))
-                        ->orWhereHas('supplier', fn ($s) => $s->where('company_name', 'like', "%{$search}%"));
-                });
-            })
-            ->when($filters['status'] ?? null, fn ($q, $status) => $q->where('status', $status))
-            ->latest()
-            ->get();
-
-        $filename = 'procureflow-purchase-orders-vat-etims-' . now()->format('Y-m-d') . '.csv';
+        $orders = $this->buildFilteredOrdersQuery($request, false)->get();
+        $filename = 'procureflow-purchases-etims-' . now()->format('Y-m-d') . '.csv';
 
         return response()->streamDownload(function () use ($orders) {
             $handle = fopen('php://output', 'w');
             fwrite($handle, "\xEF\xBB\xBF");
 
             fputcsv($handle, [
-                'PO Number',
-                'Invoice Number',
-                'eTIMS Status',
-                'eTIMS CU ID',
-                'eTIMS CU Invoice No',
-                'RFQ Reference',
-                'Buyer Organization',
-                'Buyer KRA PIN',
-                'Supplier Organization',
-                'Supplier KRA PIN',
-                'Supplier M-Pesa Phone',
-                'Net Amount (KES)',
-                'VAT Rate (%)',
-                'VAT Amount (KES)',
-                'Gross Total (KES)',
-                'PO Status',
-                'M-Pesa Receipt',
-                'Issued Date',
+                'Purchase Type',
+                'Supplier PIN',
+                'Supplier Name',
+                'Invoice Date',
+                'eTims Invoice Number',
+                'Nature of Purchase',
+                'Custom Entry',
+                'Taxable Amount (KES)',
             ]);
 
             foreach ($orders as $po) {
-                $vatRate = (float) ($po->vat_rate ?? 16.00);
-                $grossTotal = (float) $po->total_amount;
-                $breakdown = $this->calculateVatBreakdown($grossTotal, $vatRate);
-
-                $netFormatted = $po->subtotal_amount !== null
-                    ? number_format((float) $po->subtotal_amount, 2, '.', '')
-                    : $breakdown['net'];
-
-                $vatFormatted = $po->vat_amount !== null
-                    ? number_format((float) $po->vat_amount, 2, '.', '')
-                    : $breakdown['vat'];
-
-                $latestReceipt = $po->payments->last()?->transaction_reference ?? 'Unpaid';
+                $purchaseType = $this->resolvePurchaseType($po);
 
                 fputcsv($handle, [
-                    'PO-' . $po->id,
-                    $po->invoice_number ?? ('INV-PO-' . str_pad((string) $po->id, 5, '0', STR_PAD_LEFT)),
-                    strtoupper($po->etims_status ?? 'pending'),
-                    $po->etims_cu_id ?? 'N/A',
-                    $po->etims_cu_invoice_no ?? 'N/A',
-                    $po->rfq?->title ?? 'N/A',
-                    $po->buyer?->company_name ?? 'N/A',
-                    $this->resolveKraPin($po->buyer),
-                    $po->supplier?->company_name ?? 'N/A',
+                    $purchaseType,
                     $this->resolveKraPin($po->supplier),
-                    $po->supplier?->phone_number ?? 'N/A',
-                    $netFormatted,
-                    $breakdown['rate'],
-                    $vatFormatted,
-                    $breakdown['gross'],
-                    strtoupper($po->status),
-                    $latestReceipt,
-                    $po->created_at?->format('Y-m-d H:i'),
+                    $this->resolveCompanyName($po->supplier),
+                    $this->resolveInvoiceDate($po),
+                    $po->etims_cu_invoice_no ?? 'N/A',
+                    $this->resolveNature($po),
+                    $this->resolveCustomEntry($po, $purchaseType),
+                    $this->resolveTaxableAmount($po),
                 ]);
             }
 
@@ -206,11 +290,53 @@ class ReportExportController extends Controller
     }
 
     /**
-     * Export M-Pesa Payment Audit Log to CSV (VAT & eTIMS reconciliation ready).
+     * Export Sales CSV for suppliers.
+     */
+    public function exportSales(Request $request): StreamedResponse
+    {
+        $orders = $this->buildFilteredOrdersQuery($request, true)->get();
+        $filename = 'procureflow-sales-etims-' . now()->format('Y-m-d') . '.csv';
+
+        return response()->streamDownload(function () use ($orders) {
+            $handle = fopen('php://output', 'w');
+            fwrite($handle, "\xEF\xBB\xBF");
+
+            fputcsv($handle, [
+                'Buyer PIN',
+                'Buyer Name',
+                'Invoice Date',
+                'eTims Invoice Number',
+                'Nature of Sales',
+                'Custom Entry',
+                'Taxable Amount (KES)',
+            ]);
+
+            foreach ($orders as $po) {
+                $purchaseType = $this->resolvePurchaseType($po);
+
+                fputcsv($handle, [
+                    $this->resolveKraPin($po->buyer),
+                    $this->resolveCompanyName($po->buyer),
+                    $this->resolveInvoiceDate($po),
+                    $po->etims_cu_invoice_no ?? 'N/A',
+                    $this->resolveNature($po),
+                    $this->resolveCustomEntry($po, $purchaseType),
+                    $this->resolveTaxableAmount($po),
+                ]);
+            }
+
+            fclose($handle);
+        }, $filename, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
+    }
+
+    /**
+     * Export M-Pesa Payment Audit Log to CSV.
      */
     public function exportPayments(Request $request): StreamedResponse
     {
-        $payments = Payment::with(['purchaseOrder.buyer', 'purchaseOrder.supplier', 'purchaseOrder.rfq'])
+        $payments = Payment::with(['purchaseOrder.buyer.company', 'purchaseOrder.supplier.company', 'purchaseOrder.rfq'])
             ->latest()
             ->get();
 
@@ -254,9 +380,9 @@ class ReportExportController extends Controller
                     strtoupper($po?->etims_status ?? 'pending'),
                     $po?->etims_cu_invoice_no ?? 'N/A',
                     $po?->rfq?->title ?? 'N/A',
-                    $po?->buyer?->company_name ?? 'N/A',
+                    $this->resolveCompanyName($po?->buyer),
                     $this->resolveKraPin($po?->buyer),
-                    $po?->supplier?->company_name ?? 'N/A',
+                    $this->resolveCompanyName($po?->supplier),
                     $this->resolveKraPin($po?->supplier),
                     $payment->phone_number,
                     $breakdown['net'],
