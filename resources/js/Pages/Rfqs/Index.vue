@@ -72,7 +72,7 @@ const exportUrl = computed(() => {
     });
 });
 
-// --- Buyer: Dynamic Itemized RFQ Form ---
+// --- Buyer: Dynamic Itemized RFQ Create Form ---
 const showCreateModal = ref(false);
 const rfqForm = useForm({
     title: '',
@@ -82,11 +82,11 @@ const rfqForm = useForm({
     items: [{ item_name: '', quantity: 1, unit_price: '' }],
 });
 
-const addItemRow = () => {
+const addCreateItemRow = () => {
     rfqForm.items.push({ item_name: '', quantity: 1, unit_price: '' });
 };
 
-const removeItemRow = (index) => {
+const removeCreateItemRow = (index) => {
     if (rfqForm.items.length > 1) {
         rfqForm.items.splice(index, 1);
     }
@@ -99,6 +99,81 @@ const submitRfq = () => {
             rfqForm.reset();
         },
     });
+};
+
+// --- Buyer: Edit & Delete Open RFQ ---
+const editingRfq = ref(null);
+const editRfqForm = useForm({
+    title: '',
+    category: '',
+    budget: '',
+    deadline: '',
+    items: [],
+});
+
+const canManageRfq = (rfq) => {
+    return (
+        user.value?.role === 'buyer' &&
+        user.value?.id === rfq.user_id &&
+        rfq.status === 'open' &&
+        !(rfq.bids?.length > 0)
+    );
+};
+
+const formatDateInput = (dateValue) => {
+    if (!dateValue) return '';
+    return String(dateValue).slice(0, 10);
+};
+
+const openEditModal = (rfq) => {
+    editingRfq.value = rfq;
+    editRfqForm.clearErrors();
+    editRfqForm.title = rfq.title;
+    editRfqForm.category = rfq.category;
+    editRfqForm.budget = rfq.budget;
+    editRfqForm.deadline = formatDateInput(rfq.deadline);
+    editRfqForm.items = rfq.items?.length
+        ? rfq.items.map((item) => ({
+              item_name: item.item_name,
+              quantity: item.quantity,
+              unit_price: item.unit_price,
+          }))
+        : [{ item_name: '', quantity: 1, unit_price: '' }];
+};
+
+const closeEditModal = () => {
+    editingRfq.value = null;
+    editRfqForm.reset();
+    editRfqForm.clearErrors();
+};
+
+const addEditItemRow = () => {
+    editRfqForm.items.push({ item_name: '', quantity: 1, unit_price: '' });
+};
+
+const removeEditItemRow = (index) => {
+    if (editRfqForm.items.length > 1) {
+        editRfqForm.items.splice(index, 1);
+    }
+};
+
+const updateRfq = () => {
+    if (!editingRfq.value) return;
+
+    editRfqForm.put(route('rfqs.update', editingRfq.value.id), {
+        preserveScroll: true,
+        onSuccess: () => {
+            closeEditModal();
+        },
+    });
+};
+
+const deleteRfq = (rfq) => {
+    if (confirm(`Delete RFQ "${rfq.title}"? This action cannot be undone.`)) {
+        router.delete(route('rfqs.destroy', rfq.id), {
+            preserveScroll: true,
+        });
+    }
 };
 
 // --- Buyer: Award Winning Bid ---
@@ -245,13 +320,33 @@ const submitBid = () => {
                             <p class="text-xs uppercase text-gray-400">Est. Budget</p>
                             <p class="text-lg font-bold text-gray-900">KES {{ Number(rfq.budget).toLocaleString() }}</p>
 
-                            <button
-                                v-if="user.role === 'supplier' && rfq.status === 'open'"
-                                @click="openBidModal(rfq)"
-                                class="mt-2 rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
-                            >
-                                Submit Bid
-                            </button>
+                            <div class="mt-2 flex flex-wrap justify-end gap-2">
+                                <button
+                                    v-if="user.role === 'supplier' && rfq.status === 'open'"
+                                    @click="openBidModal(rfq)"
+                                    class="rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                                >
+                                    Submit Bid
+                                </button>
+
+                                <button
+                                    v-if="canManageRfq(rfq)"
+                                    type="button"
+                                    @click="openEditModal(rfq)"
+                                    class="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+                                >
+                                    Edit
+                                </button>
+
+                                <button
+                                    v-if="canManageRfq(rfq)"
+                                    type="button"
+                                    @click="deleteRfq(rfq)"
+                                    class="rounded-md bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700"
+                                >
+                                    Delete
+                                </button>
+                            </div>
                         </div>
                     </div>
 
@@ -349,18 +444,22 @@ const submitBid = () => {
                         <div>
                             <label class="block text-xs font-medium text-gray-700">RFQ Title</label>
                             <input v-model="rfqForm.title" type="text" required class="mt-1 w-full rounded-md border-gray-300 text-sm" />
+                            <p v-if="rfqForm.errors.title" class="mt-1 text-xs text-red-600">{{ rfqForm.errors.title }}</p>
                         </div>
                         <div>
                             <label class="block text-xs font-medium text-gray-700">Category</label>
                             <input v-model="rfqForm.category" type="text" required class="mt-1 w-full rounded-md border-gray-300 text-sm" />
+                            <p v-if="rfqForm.errors.category" class="mt-1 text-xs text-red-600">{{ rfqForm.errors.category }}</p>
                         </div>
                         <div>
                             <label class="block text-xs font-medium text-gray-700">Total Budget (KES)</label>
                             <input v-model="rfqForm.budget" type="number" step="0.01" required class="mt-1 w-full rounded-md border-gray-300 text-sm" />
+                            <p v-if="rfqForm.errors.budget" class="mt-1 text-xs text-red-600">{{ rfqForm.errors.budget }}</p>
                         </div>
                         <div>
                             <label class="block text-xs font-medium text-gray-700">Submission Deadline</label>
                             <input v-model="rfqForm.deadline" type="date" required class="mt-1 w-full rounded-md border-gray-300 text-sm" />
+                            <p v-if="rfqForm.errors.deadline" class="mt-1 text-xs text-red-600">{{ rfqForm.errors.deadline }}</p>
                         </div>
                     </div>
 
@@ -368,7 +467,7 @@ const submitBid = () => {
                     <div class="border-t pt-4">
                         <div class="flex items-center justify-between mb-2">
                             <span class="text-xs font-bold uppercase text-gray-600">Line Items</span>
-                            <button type="button" @click="addItemRow" class="text-xs font-semibold text-indigo-600 hover:underline">
+                            <button type="button" @click="addCreateItemRow" class="text-xs font-semibold text-indigo-600 hover:underline">
                                 + Add Line Item
                             </button>
                         </div>
@@ -377,14 +476,71 @@ const submitBid = () => {
                             <input v-model="item.item_name" placeholder="Item description" required class="col-span-6 rounded-md border-gray-300 text-sm" />
                             <input v-model="item.quantity" type="number" min="1" placeholder="Qty" required class="col-span-2 rounded-md border-gray-300 text-sm" />
                             <input v-model="item.unit_price" type="number" step="0.01" placeholder="Unit KES" required class="col-span-3 rounded-md border-gray-300 text-sm" />
-                            <button type="button" @click="removeItemRow(idx)" class="col-span-1 text-red-500 text-sm font-bold">✕</button>
+                            <button type="button" @click="removeCreateItemRow(idx)" class="col-span-1 text-red-500 text-sm font-bold">✕</button>
                         </div>
+                        <p v-if="rfqForm.errors.items" class="mt-1 text-xs text-red-600">{{ rfqForm.errors.items }}</p>
                     </div>
 
                     <div class="flex justify-end gap-3 pt-4 border-t">
                         <button type="button" @click="showCreateModal = false" class="rounded-md border px-4 py-2 text-sm text-gray-600">Cancel</button>
                         <button type="submit" :disabled="rfqForm.processing" class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">
                             Publish RFQ
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Modal: Edit Open RFQ (Owning Buyer) -->
+        <div v-if="editingRfq" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+            <div class="w-full max-w-2xl rounded-lg bg-white p-6 shadow-xl max-h-[90vh] overflow-y-auto">
+                <h3 class="text-lg font-bold text-gray-900 mb-4">Edit RFQ: {{ editingRfq.title }}</h3>
+                <form @submit.prevent="updateRfq" class="space-y-4">
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700">RFQ Title</label>
+                            <input v-model="editRfqForm.title" type="text" required class="mt-1 w-full rounded-md border-gray-300 text-sm" />
+                            <p v-if="editRfqForm.errors.title" class="mt-1 text-xs text-red-600">{{ editRfqForm.errors.title }}</p>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700">Category</label>
+                            <input v-model="editRfqForm.category" type="text" required class="mt-1 w-full rounded-md border-gray-300 text-sm" />
+                            <p v-if="editRfqForm.errors.category" class="mt-1 text-xs text-red-600">{{ editRfqForm.errors.category }}</p>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700">Total Budget (KES)</label>
+                            <input v-model="editRfqForm.budget" type="number" step="0.01" required class="mt-1 w-full rounded-md border-gray-300 text-sm" />
+                            <p v-if="editRfqForm.errors.budget" class="mt-1 text-xs text-red-600">{{ editRfqForm.errors.budget }}</p>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700">Submission Deadline</label>
+                            <input v-model="editRfqForm.deadline" type="date" required class="mt-1 w-full rounded-md border-gray-300 text-sm" />
+                            <p v-if="editRfqForm.errors.deadline" class="mt-1 text-xs text-red-600">{{ editRfqForm.errors.deadline }}</p>
+                        </div>
+                    </div>
+
+                    <!-- Dynamic Line Items -->
+                    <div class="border-t pt-4">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-bold uppercase text-gray-600">Line Items</span>
+                            <button type="button" @click="addEditItemRow" class="text-xs font-semibold text-indigo-600 hover:underline">
+                                + Add Line Item
+                            </button>
+                        </div>
+
+                        <div v-for="(item, idx) in editRfqForm.items" :key="idx" class="grid grid-cols-12 gap-2 mb-2 items-center">
+                            <input v-model="item.item_name" placeholder="Item description" required class="col-span-6 rounded-md border-gray-300 text-sm" />
+                            <input v-model="item.quantity" type="number" min="1" placeholder="Qty" required class="col-span-2 rounded-md border-gray-300 text-sm" />
+                            <input v-model="item.unit_price" type="number" step="0.01" placeholder="Unit KES" required class="col-span-3 rounded-md border-gray-300 text-sm" />
+                            <button type="button" @click="removeEditItemRow(idx)" class="col-span-1 text-red-500 text-sm font-bold">✕</button>
+                        </div>
+                        <p v-if="editRfqForm.errors.items" class="mt-1 text-xs text-red-600">{{ editRfqForm.errors.items }}</p>
+                    </div>
+
+                    <div class="flex justify-end gap-3 pt-4 border-t">
+                        <button type="button" @click="closeEditModal" class="rounded-md border px-4 py-2 text-sm text-gray-600">Cancel</button>
+                        <button type="submit" :disabled="editRfqForm.processing" class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">
+                            Save Changes
                         </button>
                     </div>
                 </form>
