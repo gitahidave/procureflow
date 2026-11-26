@@ -64,6 +64,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Buyer (Procurement Officer) Routes
     Route::middleware('role:buyer')->group(function () {
         Route::post('/rfqs', [RfqController::class, 'store'])->name('rfqs.store');
+        Route::put('/rfqs/{rfq}', [RfqController::class, 'update'])->name('rfqs.update');
+        Route::delete('/rfqs/{rfq}', [RfqController::class, 'destroy'])->name('rfqs.destroy');
         Route::post('/bids/{bid}/award', [PurchaseOrderController::class, 'store'])->name('bids.award');
     });
 
