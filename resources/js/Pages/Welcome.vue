@@ -1,5 +1,6 @@
 <script setup>
 import { Head, Link } from '@inertiajs/vue3';
+import ApplicationLogo from '@/Components/ApplicationLogo.vue';
 
 defineProps({
     canLogin: {
@@ -45,9 +46,9 @@ const highlights = [
         <header class="border-b border-slate-200 bg-white">
             <div class="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
                 <div class="flex items-center gap-2.5">
-                    <span class="text-xl font-extrabold tracking-tight text-indigo-700">
-                        ProcureFl<span class="text-emerald-600">o</span>w
-                    </span>
+                    <Link href="/" class="inline-flex items-center focus:outline-none">
+                        <ApplicationLogo class="h-8 w-auto" />
+                    </Link>
                     <span
                         class="hidden rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700 sm:inline-block">
                         Kenya B2B SaaS
@@ -199,11 +200,12 @@ const highlights = [
         <footer class="border-t border-slate-200 bg-white py-4">
             <div
                 class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 text-xs text-slate-500 sm:px-6 lg:px-8">
-                <span>
-                    ProcureFl<span class="font-semibold text-emerald-600">o</span>w — Multi-Tenant B2B Procurement for
-                    Modern
-                    Teams
-                </span>
+                <div class="flex flex-wrap items-center gap-2">
+                    <Link href="/" class="inline-flex items-center focus:outline-none">
+                        <ApplicationLogo class="h-6 w-auto" />
+                    </Link>
+                    <span>— Multi-Tenant B2B Procurement for Modern Teams</span>
+                </div>
 
                 <div class="flex flex-wrap items-center gap-4">
                     <span>
