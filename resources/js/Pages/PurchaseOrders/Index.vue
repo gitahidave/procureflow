@@ -62,23 +62,29 @@ const exportUrl = computed(() => {
     });
 });
 
-// --- Finance Admin: M-Pesa STK Push Settlement ---
-const processingOrderId = ref(null);
+// --- Finance Admin: M-Pesa STK Push Settlement Modal ---
+const activeOrderForPayment = ref(null);
+const paymentForm = useForm({
+    phone_number: '',
+});
 
-const triggerMpesaPayment = (orderId) => {
-    if (confirm('Initiate M-Pesa STK Push disbursement to the supplier?')) {
-        processingOrderId.value = orderId;
-        router.post(
-            route('payments.initiate', orderId),
-            {},
-            {
-                preserveScroll: true,
-                onFinish: () => {
-                    processingOrderId.value = null;
-                },
-            }
-        );
-    }
+const openPaymentModal = (po) => {
+    activeOrderForPayment.value = po;
+    paymentForm.reset();
+    paymentForm.clearErrors();
+    paymentForm.phone_number = user.value?.phone_number || user.value?.phone || '';
+};
+
+const submitMpesaPayment = () => {
+    if (!activeOrderForPayment.value) return;
+
+    paymentForm.post(route('payments.initiate', activeOrderForPayment.value.id), {
+        preserveScroll: true,
+        onSuccess: () => {
+            activeOrderForPayment.value = null;
+            paymentForm.reset();
+        },
+    });
 };
 
 // --- Proof of Delivery (PoD) Upload Modal ---
@@ -185,7 +191,7 @@ const latestPaymentRef = (po) => {
                                 <th class="px-4 py-3 text-left font-semibold text-gray-600">PO #</th>
                                 <th class="px-4 py-3 text-left font-semibold text-gray-600">RFQ Title</th>
                                 <th class="px-4 py-3 text-left font-semibold text-gray-600">Supplier</th>
-                                <th class="px-4 py-3 text-left font-semibold text-gray-600">M-Pesa Phone</th>
+                                <th class="px-4 py-3 text-left font-semibold text-gray-600">Supplier M-Pesa</th>
                                 <th class="px-4 py-3 text-right font-semibold text-gray-600">Amount (KES)</th>
                                 <th class="px-4 py-3 text-center font-semibold text-gray-600">PO Status</th>
                                 <th class="px-4 py-3 text-center font-semibold text-gray-600">Proofs</th>
@@ -249,11 +255,11 @@ const latestPaymentRef = (po) => {
                                     <button
                                         v-if="user.role === 'finance_admin' && po.status === 'issued'"
                                         type="button"
-                                        @click="triggerMpesaPayment(po.id)"
-                                        :disabled="processingOrderId === po.id"
+                                        @click="openPaymentModal(po)"
+                                        :disabled="paymentForm.processing && activeOrderForPayment?.id === po.id"
                                         class="rounded-md bg-green-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-green-700 disabled:opacity-50"
                                     >
-                                        {{ processingOrderId === po.id ? 'Sending STK...' : 'Pay via M-Pesa' }}
+                                        {{ paymentForm.processing && activeOrderForPayment?.id === po.id ? 'Sending STK...' : 'Pay via M-Pesa' }}
                                     </button>
 
                                     <span
@@ -287,6 +293,56 @@ const latestPaymentRef = (po) => {
                         </tbody>
                     </table>
                 </div>
+            </div>
+        </div>
+
+        <!-- Modal: Initiate M-Pesa STK Push From Payer/Finance Phone -->
+        <div v-if="activeOrderForPayment" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+            <div class="w-full max-w-md rounded-lg bg-white p-6 shadow-xl">
+                <h3 class="text-lg font-bold text-gray-900">
+                    Authorize M-Pesa Payment — PO-{{ activeOrderForPayment.id }}
+                </h3>
+                <p class="mt-1 text-xs text-gray-500">
+                    The STK Push PIN prompt will be sent to the <strong class="text-gray-700">payer / finance phone</strong> below for
+                    <strong class="text-gray-700">{{ activeOrderForPayment.supplier?.company_name }}</strong>
+                    (KES {{ Number(activeOrderForPayment.total_amount).toLocaleString() }}).
+                </p>
+
+                <form @submit.prevent="submitMpesaPayment" class="mt-4 space-y-4">
+                    <div>
+                        <label for="payer-mpesa-phone" class="block text-xs font-medium text-gray-700">
+                            Payer M-Pesa Phone Number (Receives PIN Prompt)
+                        </label>
+                        <input
+                            id="payer-mpesa-phone"
+                            v-model="paymentForm.phone_number"
+                            type="text"
+                            required
+                            placeholder="2547XXXXXXXX or 07XXXXXXXX"
+                            class="mt-1 w-full rounded-md border-gray-300 text-sm focus:border-green-600 focus:ring-green-600"
+                        />
+                        <p v-if="paymentForm.errors.phone_number" class="mt-1 text-xs text-red-600">
+                            {{ paymentForm.errors.phone_number }}
+                        </p>
+                    </div>
+
+                    <div class="flex justify-end gap-3 pt-4 border-t">
+                        <button
+                            type="button"
+                            @click="activeOrderForPayment = null"
+                            class="rounded-md border px-4 py-2 text-sm text-gray-600 hover:bg-gray-50"
+                        >
+                            Cancel
+                        </button>
+                        <button
+                            type="submit"
+                            :disabled="paymentForm.processing"
+                            class="rounded-md bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700 disabled:opacity-50"
+                        >
+                            {{ paymentForm.processing ? 'Sending STK Push...' : 'Send STK Push' }}
+                        </button>
+                    </div>
+                </form>
             </div>
         </div>
 
