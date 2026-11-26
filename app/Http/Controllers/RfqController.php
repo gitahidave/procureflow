@@ -90,7 +90,7 @@ class RfqController extends Controller
     {
         abort_unless($request->user()->id ===$rfq->user_id, 403, 'You are not authorized to update this RFQ.');
 
-        if ($rfq->status !== 'open' \vert{}\vert{}$rfq->bids()->exists()) {
+        if ($rfq->status !== 'open' || $rfq->bids()->exists()) {
             return back()->with('error', 'Only open RFQs without submitted bids can be updated.');
         }
 
@@ -127,7 +127,7 @@ class RfqController extends Controller
     {
         abort_unless($request->user()->id ===$rfq->user_id, 403, 'You are not authorized to delete this RFQ.');
 
-        if ($rfq->status !== 'open' \vert{}\vert{}$rfq->bids()->exists()) {
+        if ($rfq->status !== 'open' || $rfq->bids()->exists()) {
             return back()->with('error', 'Only open RFQs without submitted bids can be deleted.');
         }
 
