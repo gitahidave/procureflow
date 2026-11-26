@@ -12,14 +12,34 @@ class PaymentController extends Controller
 {
     public function __construct(protected MpesaService $mpesaService) {}
 
-    // Initiate M-Pesa STK Push for a Purchase Order (Finance Admin only)
+    // Normalize Kenyan phone numbers to 254XXXXXXXXX format for Daraja STK Push
+    protected function normalizeKenyanPhone(string $phone): string
+    {
+        $digits = preg_replace('/\D+/', '', $phone);
+
+        if (str_starts_with($digits, '0') && strlen($digits) === 10) {
+            return '254' . substr($digits, 1);
+        }
+
+        if ((str_starts_with($digits, '7') || str_starts_with($digits, '1')) && strlen($digits) === 9) {
+            return '254' . $digits;
+        }
+
+        return $digits;
+    }
+
+    // Initiate M-Pesa STK Push from the payer/finance handset for a Purchase Order
     public function initiate(Request $request, PurchaseOrder $purchaseOrder)
     {
-        $supplierPhone = $purchaseOrder->supplier->phone_number;
+        $validated = $request->validate([
+            'phone_number' => ['required', 'string', 'min:9', 'max:15'],
+        ]);
+
+        $payerPhone = $this->normalizeKenyanPhone($validated['phone_number']);
         $amount = $purchaseOrder->total_amount;
 
         $response = $this->mpesaService->stkPush(
-            $supplierPhone,
+            $payerPhone,
             $amount,
             "PO-{$purchaseOrder->id}",
             "Payment for Purchase Order #{$purchaseOrder->id}"
@@ -30,11 +50,11 @@ class PaymentController extends Controller
                 'purchase_order_id' => $purchaseOrder->id,
                 'transaction_reference' => $response['CheckoutRequestID'], // Temporary until callback updates with M-Pesa receipt
                 'amount' => $amount,
-                'phone_number' => $supplierPhone,
+                'phone_number' => $payerPhone,
                 'status' => 'pending',
             ]);
 
-            return back()->with('success', 'M-Pesa STK Push sent. Awaiting confirmation.');
+            return back()->with('success', "M-Pesa STK Push sent to {$payerPhone}. Awaiting PIN confirmation.");
         }
 
         return back()->withErrors(['error' => $response['errorMessage'] ?? 'M-Pesa STK Push failed.']);
