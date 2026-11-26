@@ -40,4 +40,4 @@ RUN php artisan storage:link || true \
 
 EXPOSE 80
 
-CMD ["bash", "-c", "php artisan config:cache && php artisan route:cache && php artisan view:cache && php artisan migrate --force && apache2-foreground"]
+CMD ["bash", "-c", "mkdir -p /tmp/certs && printf '%s' \"$AIVEN_CA_PEM\" > /tmp/certs/ca.pem && export MYSQL_ATTR_SSL_CA=/tmp/certs/ca.pem && php artisan config:cache && php artisan route:cache && php artisan view:cache && php artisan migrate --force && apache2-foreground"]
