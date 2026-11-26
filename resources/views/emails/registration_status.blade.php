@@ -1,4 +1,13 @@
 <x-mail::message>
+<a href="{{ config('app.url') }}" style="display: inline-block; text-decoration: none; margin-bottom: 14px;">
+    <span style="display: inline-block; vertical-align: middle; background-color: #3730a3; color: #ffffff; font-weight: 800; font-size: 13px; line-height: 28px; width: 28px; height: 28px; text-align: center; border-radius: 7px; margin-right: 8px;">
+        P<span style="color: #34d399;">F</span>
+    </span>
+    <span style="display: inline-block; vertical-align: middle; font-size: 20px; font-weight: 800; letter-spacing: -0.02em; color: #312e81;">
+        ProcureFl<span style="color: #059669;">o</span>w
+    </span>
+</a>
+
 @if ($user->status === 'pending')
 # Request Received — Pending IT Admin Approval
 
