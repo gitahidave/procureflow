@@ -171,7 +171,7 @@ const submit = () => {
                 </Link>
 
                 <PrimaryButton :class="{ 'opacity-25': form.processing }" :disabled="form.processing">
-                    {{ companyExists ? `Request to Join ${form.company_name}` : 'Create Tenant & Admin Account' }}
+                    {{ companyExists ? `Request to Join ${form.company_name}` : 'Create Account' }}
                 </PrimaryButton>
             </div>
         </form>
