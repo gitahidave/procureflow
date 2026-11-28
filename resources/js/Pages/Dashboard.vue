@@ -10,6 +10,32 @@ const props = defineProps({
 });
 
 const user = computed(() => usePage().props.auth.user);
+const isSupplier = computed(() => user.value?.role === 'supplier');
+
+const labels = computed(() => ({
+    rfqButton: isSupplier.value ? 'Browse Open RFQs' : 'Manage RFQs',
+    totalAmountTitle: isSupplier.value ? 'Total Sales Revenue' : 'Total Money Paid',
+    totalAmountSubtext: isSupplier.value ? 'Settled Payouts' : 'Settled Payments',
+    openRfqsSubtext: isSupplier.value
+        ? `${props.stats.active_bids} active quotes submitted`
+        : `${props.stats.active_bids} pending supplier bids`,
+    pendingPosSubtext: isSupplier.value
+        ? 'Awaiting buyer M-Pesa settlement'
+        : 'Awaiting Finance M-Pesa payout',
+    monthlyChartTitle: isSupplier.value
+        ? 'Monthly Sales Revenue (KES)'
+        : 'Monthly Procurement Spend (KES)',
+    emptyChartText: isSupplier.value
+        ? 'No settled sales payouts recorded yet.'
+        : 'No completed M-Pesa transactions recorded yet.',
+    leaderboardTitle: isSupplier.value
+        ? 'Fulfillment Summary'
+        : 'Top Vendors by Fulfilled Volume',
+    leaderboardAmountHeader: isSupplier.value ? 'Revenue (KES)' : 'Disbursed (KES)',
+    emptyLeaderboardText: isSupplier.value
+        ? 'Sales volume will populate once Purchase Orders are settled.'
+        : 'Vendor rankings will populate once Purchase Orders are settled.',
+}));
 
 const maxMonthlySpend = computed(() => {
     if (!props.monthlySpend?.length) return 1;
@@ -43,7 +69,7 @@ const fulfillmentRate = computed(() => {
                         :href="route('rfqs.index')"
                         class="rounded-md bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
                     >
-                        Manage RFQs
+                        {{ labels.rfqButton }}
                     </Link>
                     <Link
                         :href="route('purchase-orders.index')"
@@ -60,23 +86,23 @@ const fulfillmentRate = computed(() => {
                 <!-- KPI Summary Cards -->
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                     <div class="rounded-lg bg-white p-5 shadow-sm border border-gray-200">
-                        <p class="text-xs font-semibold uppercase text-gray-400">Total Money Paid</p>
+                        <p class="text-xs font-semibold uppercase text-gray-400">{{ labels.totalAmountTitle }}</p>
                         <p class="mt-2 text-2xl font-bold text-gray-900">
                             KES {{ Number(stats.total_spend).toLocaleString() }}
                         </p>
-                        <p class="mt-1 text-xs text-emerald-600 font-medium">Settled Payments</p>
+                        <p class="mt-1 text-xs text-emerald-600 font-medium">{{ labels.totalAmountSubtext }}</p>
                     </div>
 
                     <div class="rounded-lg bg-white p-5 shadow-sm border border-gray-200">
                         <p class="text-xs font-semibold uppercase text-gray-400">Open RFQs</p>
                         <p class="mt-2 text-2xl font-bold text-indigo-600">{{ stats.open_rfqs }}</p>
-                        <p class="mt-1 text-xs text-gray-500">{{ stats.active_bids }} pending supplier bids</p>
+                        <p class="mt-1 text-xs text-gray-500">{{ labels.openRfqsSubtext }}</p>
                     </div>
 
                     <div class="rounded-lg bg-white p-5 shadow-sm border border-gray-200">
                         <p class="text-xs font-semibold uppercase text-gray-400">Pending POs</p>
                         <p class="mt-2 text-2xl font-bold text-amber-600">{{ stats.issued_pos }}</p>
-                        <p class="mt-1 text-xs text-gray-500">Awaiting Finance M-Pesa payout</p>
+                        <p class="mt-1 text-xs text-gray-500">{{ labels.pendingPosSubtext }}</p>
                     </div>
 
                     <div class="rounded-lg bg-white p-5 shadow-sm border border-gray-200">
@@ -88,10 +114,10 @@ const fulfillmentRate = computed(() => {
 
                 <!-- Charts & Vendor Leaderboard -->
                 <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                    <!-- Monthly Expenditure Bar Chart -->
+                    <!-- Monthly Expenditure / Sales Bar Chart -->
                     <div class="rounded-lg bg-white p-6 shadow-sm border border-gray-200">
                         <h3 class="text-sm font-bold uppercase tracking-wider text-gray-700 mb-4">
-                            Monthly Procurement Spend (KES)
+                            {{ labels.monthlyChartTitle }}
                         </h3>
 
                         <div v-if="monthlySpend.length" class="space-y-4">
@@ -110,14 +136,14 @@ const fulfillmentRate = computed(() => {
                         </div>
 
                         <p v-else class="text-sm text-gray-400 py-8 text-center">
-                            No completed M-Pesa transactions recorded yet.
+                            {{ labels.emptyChartText }}
                         </p>
                     </div>
 
-                    <!-- Top Vendors Table -->
+                    <!-- Top Vendors / Fulfillment Summary Table -->
                     <div class="rounded-lg bg-white p-6 shadow-sm border border-gray-200">
                         <h3 class="text-sm font-bold uppercase tracking-wider text-gray-700 mb-4">
-                            Top Vendors by Fulfilled Volume
+                            {{ labels.leaderboardTitle }}
                         </h3>
 
                         <table v-if="topVendors.length" class="min-w-full divide-y divide-gray-200 text-sm">
@@ -125,7 +151,7 @@ const fulfillmentRate = computed(() => {
                                 <tr>
                                     <th class="px-3 py-2 text-left text-xs font-semibold text-gray-600">Supplier</th>
                                     <th class="px-3 py-2 text-center text-xs font-semibold text-gray-600">Orders</th>
-                                    <th class="px-3 py-2 text-right text-xs font-semibold text-gray-600">Disbursed (KES)</th>
+                                    <th class="px-3 py-2 text-right text-xs font-semibold text-gray-600">{{ labels.leaderboardAmountHeader }}</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-gray-100">
@@ -140,7 +166,7 @@ const fulfillmentRate = computed(() => {
                         </table>
 
                         <p v-else class="text-sm text-gray-400 py-8 text-center">
-                            Vendor rankings will populate once Purchase Orders are settled.
+                            {{ labels.emptyLeaderboardText }}
                         </p>
                     </div>
                 </div>
