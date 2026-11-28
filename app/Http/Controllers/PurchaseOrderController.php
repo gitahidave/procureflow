@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Bid;
 use App\Models\DeliveryProof;
 use App\Models\PurchaseOrder;
+use App\Services\CloudinaryUploadService;
 use App\Services\EtimsInvoiceService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -123,19 +124,22 @@ class PurchaseOrderController extends Controller
     }
 
     // Upload visual proof of delivery (PoD) for a Purchase Order
-    public function uploadProof(Request $request, PurchaseOrder $purchaseOrder)
-    {
+    public function uploadProof(
+        Request $request,
+        PurchaseOrder $purchaseOrder,
+        CloudinaryUploadService $cloudinary
+    ) {
         $validated = $request->validate([
             'image' => 'required|image|mimes:jpeg,png,jpg,webp|max:5120',
             'notes' => 'nullable|string|max:500',
         ]);
 
-        $path = $request->file('image')->store('delivery-proofs', 'public');
+        $imagePath = $cloudinary->upload($validated['image']);
 
         DeliveryProof::create([
             'purchase_order_id' => $purchaseOrder->id,
             'user_id' => $request->user()->id,
-            'image_path' => $path,
+            'image_path' => $imagePath,
             'uploaded_by_role' => $request->user()->role,
             'notes' => $validated['notes'] ?? null,
         ]);

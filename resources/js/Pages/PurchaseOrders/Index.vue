@@ -118,6 +118,17 @@ const submitProof = () => {
     });
 };
 
+const getProofUrl = (imagePath) => {
+    if (!imagePath) return '#';
+    if (imagePath.startsWith('http://') || imagePath.startsWith('https://')) {
+        return imagePath;
+    }
+    if (imagePath.startsWith('/')) {
+        return imagePath;
+    }
+    return `/storage/${imagePath}`;
+};
+
 const latestPaymentRef = (po) => {
     if (!po.payments?.length) return null;
     return po.payments[po.payments.length - 1]?.transaction_reference || 'Completed';
@@ -228,13 +239,14 @@ const latestPaymentRef = (po) => {
                                             <a
                                                 v-for="proof in po.delivery_proofs"
                                                 :key="proof.id"
-                                                :href="`/storage/${proof.image_path}`"
+                                                :href="getProofUrl(proof.image_path)"
                                                 target="_blank"
+                                                rel="noopener noreferrer"
                                                 :title="proof.notes || 'View Delivery Proof'"
                                                 class="relative block"
                                             >
                                                 <img
-                                                    :src="`/storage/${proof.image_path}`"
+                                                    :src="getProofUrl(proof.image_path)"
                                                     alt="Delivery proof"
                                                     class="h-10 w-10 rounded object-cover border border-gray-200 hover:opacity-90"
                                                 />
