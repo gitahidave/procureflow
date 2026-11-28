@@ -53,20 +53,37 @@ const userForm = useForm({
     name: '',
     email: '',
     company_name: '',
+    kra_pin: '',
     phone_number: '',
     role: 'buyer',
     status: 'active',
     password: '',
 });
 
+const openCreateUserModal = () => {
+    userForm.clearErrors();
+    showCreateUserModal.value = true;
+};
+
+const closeCreateUserModal = () => {
+    showCreateUserModal.value = false;
+    userForm.clearErrors();
+};
+
 const submitNewUser = () => {
-    userForm.post(route('admin.users.store'), {
-        preserveScroll: true,
-        onSuccess: () => {
-            showCreateUserModal.value = false;
-            userForm.reset();
-        },
-    });
+    userForm
+        .transform((data) => ({
+            ...data,
+            kra_pin: data.kra_pin ? data.kra_pin.trim().toUpperCase() : '',
+            company_name: data.company_name ? data.company_name.trim() : '',
+        }))
+        .post(route('admin.users.store'), {
+            preserveScroll: true,
+            onSuccess: () => {
+                showCreateUserModal.value = false;
+                userForm.reset();
+            },
+        });
 };
 
 // --- Update Role & Status ---
@@ -108,7 +125,8 @@ const deleteUser = (user) => {
                         ↓ Export M-Pesa Audit (CSV)
                     </a>
                     <button
-                        @click="showCreateUserModal = true"
+                        type="button"
+                        @click="openCreateUserModal"
                         class="rounded-md bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-indigo-700"
                     >
                         + Add User / Staff
@@ -231,11 +249,11 @@ const deleteUser = (user) => {
                                     </td>
                                     <td class="px-4 py-3">
                                         <select
-                                            :value="u.status"
+                                            :value="u.status || 'active'"
                                             :disabled="u.id === currentUser.id"
                                             @change="updateUser(u, u.role, $event.target.value)"
                                             :class="{
-                                                'text-green-700 bg-green-50 border-green-200': u.status === 'active',
+                                                'text-green-700 bg-green-50 border-green-200': (u.status || 'active') === 'active',
                                                 'text-amber-700 bg-amber-50 border-amber-200': u.status === 'pending',
                                                 'text-red-700 bg-red-50 border-red-200': u.status === 'suspended',
                                             }"
@@ -336,24 +354,27 @@ const deleteUser = (user) => {
             <div class="w-full max-w-md rounded-lg bg-white p-6 shadow-xl">
                 <h3 class="text-lg font-bold text-gray-900">Provision New User</h3>
                 <form @submit.prevent="submitNewUser" class="mt-4 space-y-3">
+                    <div
+                        v-if="Object.keys(userForm.errors).length"
+                        class="rounded-md border border-red-200 bg-red-50 p-3 text-xs text-red-700"
+                    >
+                        <ul class="list-disc space-y-1 pl-4">
+                            <li v-for="(error, field) in userForm.errors" :key="field">{{ error }}</li>
+                        </ul>
+                    </div>
+
                     <div>
                         <label class="block text-xs font-medium text-gray-700">Full Name</label>
                         <input v-model="userForm.name" type="text" required class="mt-1 w-full rounded-md border-gray-300 text-sm" />
+                        <p v-if="userForm.errors.name" class="mt-1 text-xs text-red-600">{{ userForm.errors.name }}</p>
                     </div>
+
                     <div>
                         <label class="block text-xs font-medium text-gray-700">Email Address</label>
                         <input v-model="userForm.email" type="email" required class="mt-1 w-full rounded-md border-gray-300 text-sm" />
+                        <p v-if="userForm.errors.email" class="mt-1 text-xs text-red-600">{{ userForm.errors.email }}</p>
                     </div>
-                    <div class="grid grid-cols-2 gap-3">
-                        <div>
-                            <label class="block text-xs font-medium text-gray-700">Company Name</label>
-                            <input v-model="userForm.company_name" type="text" class="mt-1 w-full rounded-md border-gray-300 text-sm" />
-                        </div>
-                        <div>
-                            <label class="block text-xs font-medium text-gray-700">M-Pesa Phone</label>
-                            <input v-model="userForm.phone_number" type="text" placeholder="2547..." class="mt-1 w-full rounded-md border-gray-300 text-sm" />
-                        </div>
-                    </div>
+
                     <div class="grid grid-cols-2 gap-3">
                         <div>
                             <label class="block text-xs font-medium text-gray-700">Role</label>
@@ -363,6 +384,7 @@ const deleteUser = (user) => {
                                 <option value="finance_admin">Finance Admin</option>
                                 <option value="admin">IT Admin</option>
                             </select>
+                            <p v-if="userForm.errors.role" class="mt-1 text-xs text-red-600">{{ userForm.errors.role }}</p>
                         </div>
                         <div>
                             <label class="block text-xs font-medium text-gray-700">Status</label>
@@ -370,19 +392,56 @@ const deleteUser = (user) => {
                                 <option value="active">Active</option>
                                 <option value="pending">Pending</option>
                             </select>
+                            <p v-if="userForm.errors.status" class="mt-1 text-xs text-red-600">{{ userForm.errors.status }}</p>
                         </div>
                     </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700">Company Name</label>
+                            <input v-model="userForm.company_name" type="text" class="mt-1 w-full rounded-md border-gray-300 text-sm" />
+                            <p v-if="userForm.errors.company_name" class="mt-1 text-xs text-red-600">{{ userForm.errors.company_name }}</p>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700">M-Pesa Phone</label>
+                            <input
+                                v-model="userForm.phone_number"
+                                type="text"
+                                required
+                                placeholder="2547..."
+                                class="mt-1 w-full rounded-md border-gray-300 text-sm"
+                            />
+                            <p v-if="userForm.errors.phone_number" class="mt-1 text-xs text-red-600">{{ userForm.errors.phone_number }}</p>
+                        </div>
+                    </div>
+
+                    <div v-if="userForm.role === 'supplier'">
+                        <label class="block text-xs font-medium text-gray-700">KRA PIN</label>
+                        <input
+                            v-model="userForm.kra_pin"
+                            type="text"
+                            placeholder="P051234567Z"
+                            class="mt-1 w-full rounded-md border-gray-300 font-mono text-sm uppercase"
+                        />
+                        <p v-if="userForm.errors.kra_pin" class="mt-1 text-xs text-red-600">{{ userForm.errors.kra_pin }}</p>
+                    </div>
+
                     <div>
                         <label class="block text-xs font-medium text-gray-700">Temporary Password</label>
                         <input v-model="userForm.password" type="password" required class="mt-1 w-full rounded-md border-gray-300 text-sm" />
+                        <p v-if="userForm.errors.password" class="mt-1 text-xs text-red-600">{{ userForm.errors.password }}</p>
                     </div>
 
                     <div class="flex justify-end gap-3 pt-4 border-t">
-                        <button type="button" @click="showCreateUserModal = false" class="rounded-md border px-4 py-2 text-sm text-gray-600">
+                        <button type="button" @click="closeCreateUserModal" class="rounded-md border px-4 py-2 text-sm text-gray-600">
                             Cancel
                         </button>
-                        <button type="submit" :disabled="userForm.processing" class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">
-                            Create User
+                        <button
+                            type="submit"
+                            :disabled="userForm.processing"
+                            class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+                        >
+                            {{ userForm.processing ? 'Creating...' : 'Create User' }}
                         </button>
                     </div>
                 </form>
