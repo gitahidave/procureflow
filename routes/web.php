@@ -28,13 +28,6 @@ Route::post('/register/check-pin', [CompanyLookupController::class, 'checkPin'])
     ->middleware('guest')
     ->name('register.check-pin');
 
-// Public Safaricom M-Pesa Callbacks
-Route::prefix('mpesa')->name('mpesa.')->group(function () {
-    Route::post('/callback', [PaymentController::class, 'callback'])->name('callback');
-    Route::post('/b2c/result', [PaymentController::class, 'b2cResult'])->name('b2c.result');
-    Route::post('/b2c/timeout', [PaymentController::class, 'b2cTimeout'])->name('b2c.timeout');
-});
-
 // Profile Management (Authenticated Users)
 Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
