@@ -62,6 +62,27 @@ const exportUrl = computed(() => {
     });
 });
 
+// --- Payment Helpers ---
+const latestPayment = (po) => {
+    return po.latest_payment ?? po.payments?.[0] ?? null;
+};
+
+const latestPaymentStatus = (po) => {
+    return latestPayment(po)?.status ?? null;
+};
+
+const latestPaymentRef = (po) => {
+    return latestPayment(po)?.transaction_reference || 'Completed';
+};
+
+const canInitiatePayment = (po) => {
+    if (user.value?.role !== 'finance_admin' || po.status !== 'issued') {
+        return false;
+    }
+
+    return !['pending', 'disbursing'].includes(latestPaymentStatus(po));
+};
+
 // --- Finance Admin: M-Pesa STK Push Settlement Modal ---
 const activeOrderForPayment = ref(null);
 const paymentForm = useForm({
@@ -127,11 +148,6 @@ const getProofUrl = (imagePath) => {
         return imagePath;
     }
     return `/storage/${imagePath}`;
-};
-
-const latestPaymentRef = (po) => {
-    if (!po.payments?.length) return null;
-    return po.payments[po.payments.length - 1]?.transaction_reference || 'Completed';
 };
 </script>
 
@@ -202,7 +218,7 @@ const latestPaymentRef = (po) => {
                                 <th class="px-4 py-3 text-left font-semibold text-gray-600">PO #</th>
                                 <th class="px-4 py-3 text-left font-semibold text-gray-600">RFQ Title</th>
                                 <th class="px-4 py-3 text-left font-semibold text-gray-600">Supplier</th>
-                                <th class="px-4 py-3 text-left font-semibold text-gray-600">Supplier M-Pesa</th>
+                                <th class="px-4 py-3 text-left font-semibold text-gray-600">Supplier B2C Phone</th>
                                 <th class="px-4 py-3 text-right font-semibold text-gray-600">Amount (KES)</th>
                                 <th class="px-4 py-3 text-center font-semibold text-gray-600">PO Status</th>
                                 <th class="px-4 py-3 text-center font-semibold text-gray-600">Proofs</th>
@@ -212,10 +228,21 @@ const latestPaymentRef = (po) => {
 
                         <tbody class="divide-y divide-gray-100">
                             <tr v-for="po in purchaseOrders" :key="po.id" class="align-top">
-                                <td class="px-4 py-3 font-bold text-gray-900">PO-{{ po.id }}</td>
+                                <td class="px-4 py-3 font-bold text-gray-900">
+                                    {{ po.po_number || `PO-${po.id}` }}
+                                </td>
                                 <td class="px-4 py-3 text-gray-700">{{ po.rfq?.title || '—' }}</td>
-                                <td class="px-4 py-3 text-gray-700">{{ po.supplier?.company_name || '—' }}</td>
-                                <td class="px-4 py-3 font-mono text-xs text-gray-600">{{ po.supplier?.phone_number || '—' }}</td>
+                                <td class="px-4 py-3 text-gray-700">
+                                    <div class="font-medium text-gray-900">
+                                        {{ po.supplier?.company_name || po.supplier?.name || '—' }}
+                                    </div>
+                                    <div v-if="po.supplier?.company_name && po.supplier?.name" class="text-xs text-gray-500">
+                                        {{ po.supplier.name }}
+                                    </div>
+                                </td>
+                                <td class="px-4 py-3 font-mono text-xs text-gray-600">
+                                    {{ po.supplier?.phone_number || '—' }}
+                                </td>
                                 <td class="px-4 py-3 text-right font-semibold text-gray-900">
                                     {{ Number(po.total_amount).toLocaleString() }}
                                 </td>
@@ -263,23 +290,72 @@ const latestPaymentRef = (po) => {
                                     </div>
                                 </td>
 
+                                <!-- Settlement Status & Payment Trigger -->
                                 <td class="px-4 py-3 text-right">
-                                    <button
-                                        v-if="user.role === 'finance_admin' && po.status === 'issued'"
-                                        type="button"
-                                        @click="openPaymentModal(po)"
-                                        :disabled="paymentForm.processing && activeOrderForPayment?.id === po.id"
-                                        class="rounded-md bg-green-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-green-700 disabled:opacity-50"
-                                    >
-                                        {{ paymentForm.processing && activeOrderForPayment?.id === po.id ? 'Sending STK...' : 'Pay via M-Pesa' }}
-                                    </button>
+                                    <template v-if="po.status === 'fulfilled'">
+                                        <div class="flex flex-col items-end gap-0.5">
+                                            <span class="inline-block rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-semibold text-green-800">
+                                                Settled & Paid
+                                            </span>
+                                            <span class="font-mono text-[11px] text-gray-600">
+                                                Ref: {{ latestPaymentRef(po) }}
+                                            </span>
+                                        </div>
+                                    </template>
 
-                                    <span
-                                        v-else-if="po.status === 'fulfilled'"
-                                        class="font-mono text-xs text-green-700 font-semibold"
-                                    >
-                                        Paid ({{ latestPaymentRef(po) }})
-                                    </span>
+                                    <template v-else-if="latestPaymentStatus(po) === 'pending'">
+                                        <div class="flex flex-col items-end gap-0.5">
+                                            <span class="inline-block rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
+                                                Awaiting Buyer PIN
+                                            </span>
+                                            <span class="font-mono text-[11px] text-gray-500">
+                                                {{ latestPayment(po)?.phone_number }}
+                                            </span>
+                                        </div>
+                                    </template>
+
+                                    <template v-else-if="latestPaymentStatus(po) === 'disbursing'">
+                                        <div class="flex flex-col items-end gap-0.5">
+                                            <span class="inline-block rounded-full bg-sky-100 px-2.5 py-0.5 text-xs font-semibold text-sky-800">
+                                                Disbursing to Supplier
+                                            </span>
+                                            <span class="font-mono text-[11px] text-gray-500">
+                                                B2C -> {{ po.supplier?.phone_number || '—' }}
+                                            </span>
+                                        </div>
+                                    </template>
+
+                                    <template v-else-if="canInitiatePayment(po)">
+                                        <div class="flex flex-col items-end gap-1.5">
+                                            <span
+                                                v-if="latestPaymentStatus(po) === 'failed'"
+                                                class="inline-block rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-semibold text-red-700"
+                                            >
+                                                STK Push Failed
+                                            </span>
+                                            <span
+                                                v-else-if="latestPaymentStatus(po) === 'disbursement_failed'"
+                                                class="inline-block rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-semibold text-red-700"
+                                            >
+                                                B2C Payout Failed
+                                            </span>
+
+                                            <button
+                                                type="button"
+                                                @click="openPaymentModal(po)"
+                                                :disabled="paymentForm.processing && activeOrderForPayment?.id === po.id"
+                                                class="rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                                            >
+                                                {{
+                                                    paymentForm.processing && activeOrderForPayment?.id === po.id
+                                                        ? 'Sending STK...'
+                                                        : ['failed', 'disbursement_failed'].includes(latestPaymentStatus(po))
+                                                            ? 'Retry M-Pesa'
+                                                            : 'Pay via M-Pesa'
+                                                }}
+                                            </button>
+                                        </div>
+                                    </template>
 
                                     <span v-else class="text-xs text-gray-400">
                                         {{ po.status === 'issued' ? 'Awaiting Finance' : '—' }}
@@ -312,18 +388,32 @@ const latestPaymentRef = (po) => {
         <div v-if="activeOrderForPayment" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
             <div class="w-full max-w-md rounded-lg bg-white p-6 shadow-xl">
                 <h3 class="text-lg font-bold text-gray-900">
-                    Authorize M-Pesa Payment — PO-{{ activeOrderForPayment.id }}
+                    Authorize M-Pesa Settlement — {{ activeOrderForPayment.po_number || `PO-${activeOrderForPayment.id}` }}
                 </h3>
-                <p class="mt-1 text-xs text-gray-500">
-                    The STK Push PIN prompt will be sent to the <strong class="text-gray-700">payer / finance phone</strong> below for
-                    <strong class="text-gray-700">{{ activeOrderForPayment.supplier?.company_name }}</strong>
-                    (KES {{ Number(activeOrderForPayment.total_amount).toLocaleString() }}).
+                <p class="mt-1 text-xs text-gray-600">
+                    STK Push will prompt the payer phone below for
+                    <strong class="text-gray-900">KES {{ Number(activeOrderForPayment.total_amount).toLocaleString() }}</strong>.
                 </p>
+
+                <div class="mt-3 rounded-md border border-gray-200 bg-gray-50 p-3 text-xs text-gray-700 space-y-1">
+                    <div class="flex justify-between">
+                        <span class="text-gray-500">Supplier:</span>
+                        <span class="font-semibold text-gray-900">
+                            {{ activeOrderForPayment.supplier?.company_name || activeOrderForPayment.supplier?.name || '—' }}
+                        </span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-gray-500">Automated B2C Payout To:</span>
+                        <span class="font-mono font-semibold text-emerald-700">
+                            {{ activeOrderForPayment.supplier?.phone_number || 'Missing phone number' }}
+                        </span>
+                    </div>
+                </div>
 
                 <form @submit.prevent="submitMpesaPayment" class="mt-4 space-y-4">
                     <div>
                         <label for="payer-mpesa-phone" class="block text-xs font-medium text-gray-700">
-                            Payer M-Pesa Phone Number (Receives PIN Prompt)
+                            Payer M-Pesa Phone Number (Receives STK PIN Prompt)
                         </label>
                         <input
                             id="payer-mpesa-phone"
@@ -331,7 +421,7 @@ const latestPaymentRef = (po) => {
                             type="text"
                             required
                             placeholder="2547XXXXXXXX or 07XXXXXXXX"
-                            class="mt-1 w-full rounded-md border-gray-300 text-sm focus:border-green-600 focus:ring-green-600"
+                            class="mt-1 w-full rounded-md border-gray-300 text-sm focus:border-emerald-600 focus:ring-emerald-600"
                         />
                         <p v-if="paymentForm.errors.phone_number" class="mt-1 text-xs text-red-600">
                             {{ paymentForm.errors.phone_number }}
@@ -348,8 +438,8 @@ const latestPaymentRef = (po) => {
                         </button>
                         <button
                             type="submit"
-                            :disabled="paymentForm.processing"
-                            class="rounded-md bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700 disabled:opacity-50"
+                            :disabled="paymentForm.processing || !activeOrderForPayment.supplier?.phone_number"
+                            class="rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
                         >
                             {{ paymentForm.processing ? 'Sending STK Push...' : 'Send STK Push' }}
                         </button>
@@ -362,7 +452,7 @@ const latestPaymentRef = (po) => {
         <div v-if="activeOrderForProof" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
             <div class="w-full max-w-md rounded-lg bg-white p-6 shadow-xl">
                 <h3 class="text-lg font-bold text-gray-900">
-                    Upload Proof of Delivery — PO-{{ activeOrderForProof.id }}
+                    Upload Proof of Delivery — {{ activeOrderForProof.po_number || `PO-${activeOrderForProof.id}` }}
                 </h3>
                 <p class="mt-1 text-xs text-gray-500">
                     Attach photos confirming delivered items and quoted quality standards.

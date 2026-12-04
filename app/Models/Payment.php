@@ -26,4 +26,24 @@ class Payment extends Model
     {
         return $this->belongsTo(PurchaseOrder::class);
     }
+
+    public function isPending(): bool
+    {
+        return $this->status === 'pending';
+    }
+
+    public function isDisbursing(): bool
+    {
+        return $this->status === 'disbursing';
+    }
+
+    public function isCompleted(): bool
+    {
+        return $this->status === 'completed';
+    }
+
+    public function hasFailed(): bool
+    {
+        return in_array($this->status, ['failed', 'disbursement_failed'], true);
+    }
 }

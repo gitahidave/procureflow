@@ -20,7 +20,13 @@ class PurchaseOrderController extends Controller
     {
         $filters = $request->only(['search', 'status']);
 
-        $orders = PurchaseOrder::with(['rfq', 'buyer', 'supplier', 'payments', 'deliveryProofs.user'])
+        $orders = PurchaseOrder::with([
+            'rfq',
+            'buyer',
+            'supplier',
+            'payments' => fn ($query) => $query->latest(),
+            'deliveryProofs.user',
+        ])
             ->when($filters['search'] ?? null, function ($query, $search) {
                 $cleanId = preg_replace('/^PO-/i', '', trim($search));
 
@@ -45,7 +51,10 @@ class PurchaseOrderController extends Controller
                 $query->where('status', $status);
             })
             ->latest()
-            ->get();
+            ->get()
+            ->each(function (PurchaseOrder $order) {
+                $order->setAttribute('latest_payment', $order->payments->first());
+            });
 
         return Inertia::render('PurchaseOrders/Index', [
             'purchaseOrders' => $orders,
@@ -62,7 +71,7 @@ class PurchaseOrderController extends Controller
         $bid->loadMissing('rfq');
         $rfq = $bid->rfq;
 
-        if (!$rfq) {
+        if (! $rfq) {
             return back()->with('error', 'Associated RFQ could not be found.');
         }
 
@@ -116,7 +125,13 @@ class PurchaseOrderController extends Controller
 
     public function showInvoice(PurchaseOrder $purchaseOrder)
     {
-        $purchaseOrder->load(['rfq.items', 'buyer', 'supplier', 'payments']);
+        $purchaseOrder->load([
+            'rfq.items',
+            'buyer',
+            'supplier',
+            'payments' => fn ($query) => $query->latest(),
+        ]);
+        $purchaseOrder->setAttribute('latest_payment', $purchaseOrder->payments->first());
 
         return Inertia::render('PurchaseOrders/Invoice', [
             'order' => $purchaseOrder,
