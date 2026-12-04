@@ -14,7 +14,8 @@ RUN apt-get update && apt-get install -y \
     nodejs \
     npm \
     && docker-php-ext-install pdo_mysql pdo_pgsql mbstring exif pcntl bcmath gd zip \
-    && a2enmod rewrite
+    && a2enmod rewrite \
+    && printf "upload_max_filesize=10M\npost_max_size=12M\n" > /usr/local/etc/php/conf.d/uploads.ini
 
 # Point Apache DocumentRoot to Laravel's /public directory
 ENV APACHE_DOCUMENT_ROOT=/var/www/html/public
@@ -40,4 +41,4 @@ RUN php artisan storage:link || true \
 
 EXPOSE 80
 
-CMD ["bash", "-c", "mkdir -p /tmp/certs && if [ -n \"$AIVEN_CA_PEM\" ]; then printf '%s' \"$AIVEN_CA_PEM\" > /tmp/certs/ca.pem; fi && php artisan config:cache && php artisan route:cache && php artisan view:cache && php artisan migrate --force && apache2-foreground"]
+CMD ["bash", "-c", "mkdir -p /tmp/certs /var/www/html/storage/app/public && if [ -n \"$AIVEN_CA_PEM\" ]; then printf '%s' \"$AIVEN_CA_PEM\" > /tmp/certs/ca.pem; fi && php artisan storage:link --force || true && chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache && php artisan config:cache && php artisan route:cache && php artisan view:cache && php artisan migrate --force && apache2-foreground"]
